@@ -16,6 +16,8 @@ use App\Models\District;
 use App\Models\CreatePage;
 use App\Models\Campaign;
 use App\Models\Banner;
+use App\Models\BannerCategory;
+use App\Services\HeroBannerService;
 use App\Models\ShippingCharge;
 use App\Models\DeliveryThana;
 use App\Models\Productcolor;
@@ -59,7 +61,7 @@ class FrontendController extends Controller
     public function index()
     {
         // ✅ Homepage cache (5 min) - reduces DB load on high traffic
-        $cacheKey = 'frontend_homepage_v3';
+        $cacheKey = Banner::HOMEPAGE_CACHE_KEY;
         $cacheMinutes = 5;
         $data = Cache::remember($cacheKey, $cacheMinutes * 60, function () {
             return $this->getHomepageData();
@@ -105,6 +107,9 @@ class FrontendController extends Controller
             ->orderBy('sort_order', 'ASC')
             ->orderBy('id', 'ASC')
             ->get();
+        $heroBanners = app(HeroBannerService::class);
+        $heroTopBanner = $heroBanners->active(BannerCategory::HERO_TOP);
+        $heroBottomBanner = $heroBanners->active(BannerCategory::HERO_BOTTOM);
 $brands = Brand::where('status', 1)
     ->select('id', 'name', 'slug', 'image', 'image_alt')
 	 ->limit(12)
@@ -263,6 +268,8 @@ $brands = Brand::where('status', 1)
             'generalsetting',
             'menucategories',
             'sliders',
+            'heroTopBanner',
+            'heroBottomBanner',
             'brands',
             'blogs',
             'frontcategory',

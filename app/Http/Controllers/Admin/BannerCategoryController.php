@@ -32,7 +32,7 @@ class BannerCategoryController extends Controller
             'name' => 'required',
             'status' => 'required',
         ]);
-        $input = $request->all();
+        $input = $request->only('name', 'status');
         BannerCategory::create($input);
         Toastr::success('Success','Data insert successfully');
         return redirect()->route('banner_category.index');
@@ -50,7 +50,7 @@ class BannerCategoryController extends Controller
             'name' => 'required',
         ]);
         $update_data = BannerCategory::find($request->id);
-        $input = $request->all();
+        $input = $request->only('name', 'status');
         $input['status'] = $request->status?1:0;
         $update_data->update($input);
 

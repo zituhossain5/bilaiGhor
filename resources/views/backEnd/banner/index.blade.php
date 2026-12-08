@@ -67,6 +67,7 @@
 
 @section('content')
 <div class="container-fluid">
+    @if($errors->any())<div class="alert alert-danger mt-3">{{ $errors->first() }}</div>@endif
     
     <div class="row mb-3 mt-3">
         <div class="col-12 d-flex justify-content-between align-items-center">
@@ -96,7 +97,11 @@
                             <tr>
                                 <td>{{$loop->iteration}}</td>
                                 <td>
-                                    <img src="{{asset($value->image)}}" class="banner-thumb" alt="Banner Image">
+                                    @if(\App\Support\ImageSize::of($value->image))
+                                        <img src="{{ asset($value->image) }}" class="banner-thumb" alt="{{ $value->image_alt ?: 'Banner preview' }}">
+                                    @else
+                                        <span class="text-danger small">Image missing</span>
+                                    @endif
                                 </td>
                                 <td>
                                     <span class="fw-bold">{{$value->category ? $value->category->name : 'N/A'}}</span>

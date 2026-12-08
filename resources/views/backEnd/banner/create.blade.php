@@ -187,7 +187,7 @@
                         <label class="upload-overlay-btn" for="imageUpload">
                             <i class="fe-upload-cloud"></i> <span>Upload Image</span>
                         </label>
-                        <input type="file" name="image" id="imageUpload" class="d-none" accept="image/*" onchange="updateCanvas(this)" required>
+                        <input type="file" name="image" id="imageUpload" class="d-none" accept="image/jpeg,image/png,image/webp,image/gif" onchange="updateCanvas(this)" required>
                     </div>
                     @error('image') 
                         <div class="text-center bg-soft-danger text-danger p-2 small fw-bold">
@@ -223,6 +223,7 @@
                                     @endforeach
                                 </div>
                                 @error('category_id') <div class="text-danger small mt-2">{{ $message }}</div> @enderror
+                                <small class="text-muted d-block mt-2">Hero Top Banner and Hero Bottom Banner appear beside the homepage hero. Use a wide strip image, around 1600 × 220 pixels.</small>
                             </div>
 
                             <div class="col-lg-5 ps-lg-4 border-start-lg">
@@ -243,7 +244,8 @@
                                             <small class="text-muted" style="font-size: 12px;">Visible immediately</small>
                                         </div>
                                         <div class="form-check form-switch">
-                                            <input class="form-check-input" type="checkbox" name="status" value="1" checked style="width: 3em; height: 1.5em; cursor:pointer;">
+                                            <input type="hidden" name="status" value="0">
+                                            <input class="form-check-input" type="checkbox" name="status" value="1" @checked(old('status', 1) == 1) style="width: 3em; height: 1.5em; cursor:pointer;">
                                         </div>
                                     </div>
                                 </div>

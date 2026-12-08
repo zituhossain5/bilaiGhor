@@ -10,4 +10,7 @@ class BannerCategory extends Model
     use HasFactory;
     protected $guarded = [];
 
+    public const HERO_TOP = 'hero_top';
+    public const HERO_BOTTOM = 'hero_bottom';
+
 }

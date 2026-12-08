@@ -172,7 +172,7 @@
                         <label class="upload-overlay-btn" for="imageUpload">
                             <i class="fe-camera"></i> <span>Change Image</span>
                         </label>
-                        <input type="file" name="image" id="imageUpload" class="d-none" accept="image/*" onchange="updateCanvas(this)">
+                        <input type="file" name="image" id="imageUpload" class="d-none" accept="image/jpeg,image/png,image/webp,image/gif" onchange="updateCanvas(this)">
                     </div>
 
                     <div class="settings-area">
@@ -195,7 +195,7 @@
                                                    name="category_id" 
                                                    class="radio-input" 
                                                    value="{{$cat->id}}"
-                                                   @if($edit_data->category_id == $cat->id) checked @endif>
+                                                   @if(old('category_id', $edit_data->category_id) == $cat->id) checked @endif>
                                             <span class="radio-tile">
                                                 {{$cat->name}}
                                             </span>
@@ -203,6 +203,7 @@
                                     @endforeach
                                 </div>
                                 @error('category_id') <div class="text-danger small mt-2">{{ $message }}</div> @enderror
+                                <small class="text-muted d-block mt-2">Hero Top Banner and Hero Bottom Banner appear beside the homepage hero. Use a wide strip image, around 1600 × 220 pixels.</small>
                             </div>
 
                             <div class="col-lg-5 ps-lg-4 border-start-lg">
@@ -223,7 +224,8 @@
                                             <small class="text-muted" style="font-size: 12px;">Visible on website</small>
                                         </div>
                                         <div class="form-check form-switch">
-                                            <input class="form-check-input" type="checkbox" name="status" value="1" @if($edit_data->status==1) checked @endif style="width: 3em; height: 1.5em; cursor:pointer;">
+                                            <input type="hidden" name="status" value="0">
+                                            <input class="form-check-input" type="checkbox" name="status" value="1" @checked(old('status', $edit_data->status)==1) style="width: 3em; height: 1.5em; cursor:pointer;">
                                         </div>
                                     </div>
                                 </div>

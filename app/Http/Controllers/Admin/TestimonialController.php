@@ -19,7 +19,7 @@ class TestimonialController extends Controller
     private const UPLOAD_DIR = 'uploads/testimonials';
 
     /** Homepage cache key set in FrontendController::index(). */
-    private const HOMEPAGE_CACHE_KEY = 'frontend_homepage_v3';
+    private const HOMEPAGE_CACHE_KEY = \App\Models\Banner::HOMEPAGE_CACHE_KEY;
 
     public function index()
     {

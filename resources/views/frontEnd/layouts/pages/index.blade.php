@@ -89,6 +89,9 @@
 @section('content')
 {{-- Page title for screen readers and search engines (the hero slides are images); not shown. --}}
 <h1 class="visually-hidden">{{ filled($seo->meta_title ?? null) ? $seo->meta_title : $siteName }}</h1>
+@if($heroTopBanner)
+    @include('frontEnd.layouts.partials.hero-promo-banner', ['banner' => $heroTopBanner, 'placement' => 'top'])
+@endif
 {{-- HERO SLIDER --}}
 <section class="bilai-hero-section">
     <div class="main_slider owl-carousel bilai-hero-owl">
@@ -137,6 +140,9 @@
     </div>
 </section>
 
+@if($heroBottomBanner)
+    @include('frontEnd.layouts.partials.hero-promo-banner', ['banner' => $heroBottomBanner, 'placement' => 'bottom'])
+@endif
 {{-- PROMO STRIP --}}
 <section class="bilai-promo-strip">
     <div class="container">

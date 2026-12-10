@@ -54,6 +54,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
 
 
 class FrontendController extends Controller
@@ -1565,7 +1566,29 @@ $brands = Brand::where('status', 1)
 
     public function offers()
     {
-        return view('frontEnd.layouts.pages.offers');
+        $offers = collect(config('offer.combos'))->map(function (array $offer) {
+            $directory = public_path('frontEnd/images/offers/'.$offer['image_dir']);
+            $files = File::isDirectory($directory) ? File::files($directory) : [];
+            $filenames = array_map(fn ($file) => $file->getFilename(), $files);
+
+            $offer['images'] = collect($files)
+                ->filter(fn ($file) => in_array(strtolower($file->getExtension()), ['jpg', 'jpeg', 'png', 'webp'], true))
+                ->reject(fn ($file) => str_ends_with(strtolower($file->getFilename()), '.webp')
+                    && in_array(substr($file->getFilename(), 0, -5), $filenames, true))
+                ->sortBy(fn ($file) => [
+                    $file->getFilename() !== $offer['cover_image'] ? 1 : 0,
+                    strtolower($file->getFilename()),
+                ])
+                ->map(fn ($file) => 'frontEnd/images/offers/'
+                    .rawurlencode($offer['image_dir']).'/'
+                    .rawurlencode($file->getFilename()))
+                ->values()
+                ->all();
+
+            return $offer;
+        });
+
+        return view('frontEnd.layouts.pages.offers', compact('offers'));
     }
 
     // ===========================

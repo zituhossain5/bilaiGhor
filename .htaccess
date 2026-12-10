@@ -47,6 +47,11 @@ RedirectMatch 404 (?i)(\.(log|sql|sqlite|bak|old|swp)|/error_log)$
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
+    # Campaign assets also use the clean /frontEnd/... URL. The production
+    # document root is this project directory; Laragon serves public/ directly.
+    RewriteRule ^frontEnd/images/offers/([^/]+)$ public/frontEnd/images/offers/$1 [B,BNP,L]
+    RewriteRule ^frontEnd/images/offers/([^/]+)/([^/]+)$ public/frontEnd/images/offers/$1/$2 [B,BNP,L]
+
     # Redirect Trailing Slashes If Not A Folder...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_URI} (.+)/$

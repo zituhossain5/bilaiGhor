@@ -144,8 +144,14 @@
 /* Homepage mobile grid: one outer gutter, with no nested section gutters. */
 .bilai-hero-promo {
     width: 100%;
-    padding: 12px 0;
+    margin: 0;
+    padding: 0;
     box-sizing: border-box;
+}
+
+.bilai-hero-promo > a {
+    display: block;
+    width: 100%;
 }
 
 .bilai-hero-promo img {

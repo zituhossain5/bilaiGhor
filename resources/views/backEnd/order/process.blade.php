@@ -336,7 +336,17 @@
                                     <td>
                                         <img class="op-product-img" src="{{ asset($product->image->image ?? 'public/no-image.png') }}" alt="">
                                     </td>
-                                    <td><strong>{{ $product->product_name }}</strong></td>
+                                    <td>
+                                        <strong>{{ $product->product_name }}</strong>
+                                        @if($product->kitten_pack_id && $product->components->isNotEmpty())
+                                            <small class="d-block text-muted">Bundle contents to pack:</small>
+                                            <ul class="small mb-0 ps-3">
+                                                @foreach($product->components as $component)
+                                                    <li>{{ $component->product_name }} × {{ $component->quantity * $product->qty }}</li>
+                                                @endforeach
+                                            </ul>
+                                        @endif
+                                    </td>
                                     <td>{{ ($product->color && $product->color->name) ? $product->color->name : ($product->product_color ?: 'N/A') }}</td>
                                     <td>{{ $sizeDisplay }}</td>
                                     <td class="text-end">৳{{ number_format($displayPrice, 2) }}</td>

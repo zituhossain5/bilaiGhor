@@ -36,6 +36,11 @@ class OrderDetails extends Model
         'line_total',
     ];
 
+    public function components()
+    {
+        return $this->hasMany(OrderDetailComponent::class, 'order_detail_id');
+    }
+
     /**
      * Each line keeps the name it was sold under on receipts (invoice_name): the product's
      * short name, otherwise its name shortened. Renaming the product later doesn't change it.

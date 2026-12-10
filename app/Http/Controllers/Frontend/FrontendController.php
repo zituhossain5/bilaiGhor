@@ -1566,7 +1566,22 @@ $brands = Brand::where('status', 1)
 
     public function offers()
     {
-        $offers = collect(config('offer.combos'))->map(function (array $offer) {
+        $packs = KittenPack::query()->where('campaign_key', '12_12')->with('items')
+            ->get()->keyBy('slug');
+        $offers = collect(config('offer.combos'))->map(function (array $offer) use ($packs) {
+            $offer['pack'] = $packs->get('12-12-'.Str::slug($offer['name']));
+            $offer['available'] = $offer['pack'] ? $offer['pack']->available_stock : 0;
+            $offer['ended'] = $offer['pack'] && $offer['pack']->isCampaignEnded();
+            $offer['upcoming'] = $offer['pack'] && $offer['pack']->status && $offer['pack']->isCampaignUpcoming();
+            if ($offer['pack']) {
+                $offer['name'] = $offer['pack']->name;
+                $offer['offer_price'] = (float) $offer['pack']->price;
+                $offer['regular_price'] = (float) ($offer['pack']->old_price ?: $offer['pack']->price);
+                $offer['items'] = $offer['pack']->items->where('is_included', true)->map(fn ($item) => [
+                    'name' => $item->name,
+                    'quantity' => $item->quantity,
+                ])->all();
+            }
             $directory = public_path('frontEnd/images/offers/'.$offer['image_dir']);
             $files = File::isDirectory($directory) ? File::files($directory) : [];
             $filenames = array_map(fn ($file) => $file->getFilename(), $files);
@@ -1597,6 +1612,7 @@ $brands = Brand::where('status', 1)
     public function kittenPacks()
     {
         $packs = KittenPack::active()
+            ->whereNull('campaign_key')
             ->ordered()
             ->with(['items.product'])
             ->get();
@@ -1632,6 +1648,13 @@ $brands = Brand::where('status', 1)
 
         $pack = KittenPack::active()->with('items.product')->findOrFail($id);
         $wantsJson = $request->ajax() || $request->wantsJson();
+
+        if (!$pack->isPurchasableNow()) {
+            if ($wantsJson) {
+                return response()->json(['success' => false, 'message' => 'This offer is not available now.'], 422);
+            }
+            return back()->with('error', 'This offer is not available now.');
+        }
 
         // Same dynamic order limit as cartStore(), counted per pack.
         $setting    = GeneralSetting::select('order_limit_time', 'order_limit_qty')->first();

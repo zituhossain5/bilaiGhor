@@ -196,6 +196,9 @@
                                                     <p class="bilai-cart-prod-name">
                                                         <a href="{{ \App\Helpers\KittenPackCart::itemUrl($value) }}">{{ Str::limit($value->name, 45) }}</a>
                                                     </p>
+                                                    @if($value->options->get('campaign_label'))
+                                                        <p class="bilai-cart-prod-meta">{{ $value->options->get('campaign_label') }}</p>
+                                                    @endif
                                                     @if($value->options->product_size || $value->options->product_color)
                                                         <p class="bilai-cart-prod-meta">
                                                             @if($value->options->product_size) Weight: {{ $value->options->product_size }} @endif

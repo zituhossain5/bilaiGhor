@@ -1472,6 +1472,9 @@ textarea.form-control-custom {
                                                 <a href="{{ \App\Helpers\KittenPackCart::itemUrl($value) }}" style="text-decoration:none;">
                                                     <h6>{{ Str::limit($value->name, 40) }}</h6>
                                                 </a>
+                                                @if($value->options->get('campaign_label'))
+                                                    <div class="meta mb-1">{{ $value->options->get('campaign_label') }}</div>
+                                                @endif
                                                 @if($value->options->product_size || $value->options->product_color)
                                                     <div class="meta mb-1">
                                                         @if($value->options->product_size) Size: {{ $value->options->product_size }} @endif

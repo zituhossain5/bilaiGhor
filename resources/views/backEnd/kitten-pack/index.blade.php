@@ -92,6 +92,9 @@
                                     </td>
                                     <td>
                                         <strong>{{ $pack->name }}</strong>
+                                        @if($pack->campaign_key)
+                                            <small class="d-block text-muted">12.12 campaign · {{ $pack->campaign_starts_at?->format('d/m/Y') }}–{{ $pack->campaign_ends_at?->format('d/m/Y') }}</small>
+                                        @endif
                                         @if($pack->badge)
                                             <span class="badge badge-pill badge-soft-warning ms-1">{{ $pack->badge }}</span>
                                         @endif
@@ -132,11 +135,13 @@
                                             <a href="{{ route('admin.kitten-pack.edit', $pack->id) }}" class="action-btn btn-edit" title="Edit">
                                                 <i class="fe-edit"></i>
                                             </a>
+                                            @unless($pack->campaign_key)
                                             <a href="{{ route('admin.kitten-pack.delete', $pack->id) }}"
                                                onclick="return confirm('Delete this pack and all of its items?')"
                                                class="action-btn btn-delete" title="Delete">
                                                 <i class="fe-trash-2"></i>
                                             </a>
+                                            @endunless
                                         </div>
                                     </td>
                                 </tr>

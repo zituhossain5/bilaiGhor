@@ -283,6 +283,18 @@
                                 @endif
                                 <div>
                                     <strong>{{ $item->product_name }}</strong>
+                                    @if($item->kitten_pack_id)
+                                        <small class="d-block text-muted">Bundle × {{ $item->qty }}</small>
+                                        @if($item->components->isNotEmpty())
+                                            <details class="mt-1"><summary>Contents to pack</summary>
+                                                <ul class="mb-0 ps-3">
+                                                    @foreach($item->components as $component)
+                                                        <li>{{ $component->product_name }} × {{ $component->quantity * $item->qty }}</li>
+                                                    @endforeach
+                                                </ul>
+                                            </details>
+                                        @endif
+                                    @endif
                                     <small class="d-block text-muted">{{ $itemType }}</small>
                                 </div>
                             </div>

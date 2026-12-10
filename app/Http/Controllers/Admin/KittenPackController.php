@@ -87,6 +87,21 @@ class KittenPackController extends Controller
         $pack = KittenPack::findOrFail($id);
         $data = $this->validatePack($request, false);
 
+        if ($pack->campaign_key && $request->boolean('status')) {
+            $included = collect((array) $request->items)->filter(fn ($row) => !empty($row['is_included']));
+            $ids = $included->pluck('product_id')->filter()->unique()->values();
+            $valid = $ids->isNotEmpty()
+                && $included->count() === $ids->count()
+                && Product::whereIn('id', $ids)->where('status', 1)
+                    ->where('approval_status', 'approved')->where('is_digital', 0)->count() === $ids->count()
+                && !\App\Models\ProductVariantPrice::whereIn('product_id', $ids)->exists();
+            if (!$valid) {
+                throw ValidationException::withMessages([
+                    'items' => 'Link every included item to an active, approved physical product without variants before enabling this campaign offer.',
+                ]);
+            }
+        }
+
         if ($request->hasFile('image')) {
             $this->deleteImage($pack->image);
             $pack->image = $this->storeImage($request->file('image'));
@@ -104,7 +119,7 @@ class KittenPackController extends Controller
             'sort_order' => (int) ($request->sort_order ?? 0),
         ]);
 
-        if ($pack->isDirty('name')) {
+        if ($pack->isDirty('name') && !$pack->campaign_key) {
             $pack->slug = $this->uniqueSlug($data['name'], $pack->id);
         }
 
@@ -121,6 +136,10 @@ class KittenPackController extends Controller
     public function delete($id)
     {
         $pack = KittenPack::findOrFail($id);
+
+        if ($pack->campaign_key) {
+            return back()->with('error', 'Deactivate campaign offers instead of deleting their purchase mapping.');
+        }
 
         // Open orders still need this pack's items to complete (deduct) or cancel (restore).
         $hasOpenOrders = OrderDetails::where('kitten_pack_id', $pack->id)

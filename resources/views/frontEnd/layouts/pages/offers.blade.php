@@ -67,6 +67,24 @@
                                 @endforeach
                             </ul>
                         </div>
+                        <div class="bilai-offer-actions">
+                            @if($offer['available'] > 0)
+                            <form action="{{ route('kitten.packs.cart', $offer['pack']->id) }}" method="post">
+                                @csrf
+                                <input type="hidden" name="qty" value="1">
+                                <button type="submit" class="bilai-offer-add">Add to Cart</button>
+                            </form>
+                            <form action="{{ route('kitten.packs.cart', $offer['pack']->id) }}" method="post">
+                                @csrf
+                                <input type="hidden" name="qty" value="1">
+                                <input type="hidden" name="order_now" value="1">
+                                <button type="submit" class="bilai-offer-buy">Buy Now</button>
+                            </form>
+                            @else
+                            <button type="button" disabled>{{ $offer['ended'] ? 'Offer Ended' : ($offer['upcoming'] ? 'Coming Soon' : 'Out of Stock') }}</button>
+                            <button type="button" disabled>Buy Now</button>
+                            @endif
+                        </div>
                     </div>
                 </article>
                 @endforeach

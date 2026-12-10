@@ -21,6 +21,9 @@ class KittenPack extends Model
         'old_price',
         'status',
         'sort_order',
+        'campaign_key',
+        'campaign_starts_at',
+        'campaign_ends_at',
     ];
 
     protected $casts = [
@@ -28,6 +31,8 @@ class KittenPack extends Model
         'old_price'  => 'decimal:2',
         'status'     => 'boolean',
         'sort_order' => 'integer',
+        'campaign_starts_at' => 'datetime',
+        'campaign_ends_at' => 'datetime',
     ];
 
     /** Every row on the card. Included rows are what ships and what stock is taken from. */
@@ -45,6 +50,33 @@ class KittenPack extends Model
     public function getIsInStockAttribute(): bool
     {
         return $this->available_stock > 0;
+    }
+
+    public function isPurchasableNow(): bool
+    {
+        if (!$this->status) {
+            return false;
+        }
+
+        if (!$this->campaign_key) {
+            return true;
+        }
+
+        $now = now();
+
+        return $this->campaign_starts_at !== null
+            && $this->campaign_ends_at !== null
+            && $now->betweenIncluded($this->campaign_starts_at, $this->campaign_ends_at);
+    }
+
+    public function isCampaignEnded(): bool
+    {
+        return $this->campaign_key && $this->campaign_ends_at && now()->greaterThan($this->campaign_ends_at);
+    }
+
+    public function isCampaignUpcoming(): bool
+    {
+        return $this->campaign_key && $this->campaign_starts_at && now()->lessThan($this->campaign_starts_at);
     }
 
     public function scopeActive(Builder $query): Builder

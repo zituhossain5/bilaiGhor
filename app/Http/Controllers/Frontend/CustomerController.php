@@ -566,6 +566,10 @@ class CustomerController extends Controller
 
     public function checkout()
     {
+        if ($message = \App\Helpers\KittenPackCart::refreshPurchasableRows()) {
+            Toastr::error($message, 'Offer unavailable');
+            return redirect()->route('cart.index')->with('error', $message);
+        }
         $divisions = DeliveryDivision::active()->ordered()->get();
         $bkash_gateway = PaymentGateway::where(['status'=> 1, 'type'=>'bkash'])->first();
         // $shurjopay_gateway = PaymentGateway::where(['status'=> 1, 'type'=>'shurjopay'])->first();
@@ -699,6 +703,11 @@ public function order_save(Request $request)
         if(Cart::instance('shopping')->count() <= 0) {
             Toastr::error('Your shopping empty', 'Failed!');
             return redirect()->back();
+        }
+
+        if ($message = \App\Helpers\KittenPackCart::refreshPurchasableRows()) {
+            Toastr::error($message, 'Offer unavailable');
+            return redirect()->route('cart.index')->with('error', $message);
         }
 
         \App\Http\Controllers\Frontend\ShoppingController::refreshCartWholesalePrices();
@@ -835,6 +844,17 @@ public function order_save(Request $request)
         // right after the reservation below): a failure anywhere rolls back atomically.
         \Illuminate\Support\Facades\DB::beginTransaction();
         try {
+            // Lock campaign prices while the order and its component snapshot are written.
+            foreach (Cart::instance('shopping')->content() as $cartRow) {
+                $packId = \App\Helpers\KittenPackCart::packId($cartRow);
+                if (!$packId) {
+                    continue;
+                }
+                $lockedPack = \App\Models\KittenPack::whereKey($packId)->lockForUpdate()->first();
+                if (!$lockedPack || !$lockedPack->isPurchasableNow() || (float) $cartRow->price !== (float) $lockedPack->price) {
+                    throw new \DomainException('A bundle price or campaign availability changed. Please review your cart.');
+                }
+            }
             // Authoritative availability check. Locks the inventory rows (FOR UPDATE),
             // held until commit — two customers racing for the last unit serialize here.
             \App\Services\InventoryService::assertAvailable(
@@ -850,6 +870,10 @@ public function order_save(Request $request)
             \Illuminate\Support\Facades\DB::rollBack();
             Toastr::error($e->getMessage(), 'Stock Out!');
             return redirect()->back()->withInput();
+        } catch (\DomainException $e) {
+            \Illuminate\Support\Facades\DB::rollBack();
+            Toastr::error($e->getMessage(), 'Offer changed');
+            return redirect()->route('cart.index')->with('error', $e->getMessage());
         }
 
         $order = new Order();
@@ -942,14 +966,13 @@ public function order_save(Request $request)
         $payment->payment_status = 'pending';
         $payment->save();
 
-        // Order details save
-        OrderHelper::saveOrderDetails($order);
-
         // Reserve stock (ledger + reserved counter; products.stock cache synced by the
         // service). Cannot fail here: assertAvailable() above still holds the row locks.
         try {
+            OrderHelper::saveOrderDetails($order);
             \App\Services\InventoryService::reserveForOrder($order, strict: true);
             \Illuminate\Support\Facades\DB::commit();
+            Cart::instance('shopping')->destroy();
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\DB::rollBack();
             \Log::error('Checkout reservation failed for order draft: '.$e->getMessage());

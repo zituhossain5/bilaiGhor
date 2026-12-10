@@ -4,6 +4,7 @@ namespace App\Helpers;
 
 use App\Http\Controllers\Frontend\ShoppingController;
 use App\Models\KittenPack;
+use App\Services\InventoryService;
 use Cart;
 
 /**
@@ -43,6 +44,9 @@ class KittenPackCart
     public static function itemUrl($item): string
     {
         if (self::isPackRow($item)) {
+            if (KittenPack::whereKey(self::packId($item))->where('campaign_key', '12_12')->exists()) {
+                return route('offers');
+            }
             return route('kitten.packs');
         }
 
@@ -57,6 +61,28 @@ class KittenPackCart
     {
         return Cart::instance('shopping')->content()
             ->first(fn ($item) => self::packId($item) === (int) $pack->id);
+    }
+
+    /** Refresh server-owned prices and reject packs that have expired or lost a component. */
+    public static function refreshPurchasableRows(): ?string
+    {
+        foreach (Cart::instance('shopping')->content() as $row) {
+            if (!self::isPackRow($row)) {
+                continue;
+            }
+            $pack = KittenPack::find(self::packId($row));
+            if (!$pack || !InventoryService::packIsShippable((int) $pack->id)) {
+                return 'A bundle in your cart is no longer available. Please remove it before checkout.';
+            }
+            if ((int) $row->qty > $pack->available_stock) {
+                return 'A bundle in your cart no longer has enough stock for the selected quantity.';
+            }
+            if ((float) $row->price !== (float) $pack->price) {
+                Cart::instance('shopping')->update($row->rowId, ['price' => (float) $pack->price]);
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -88,11 +114,26 @@ class KittenPackCart
                 'product_size'     => null,
                 'product_color'    => null,
                 'variant_price_id' => null,
-                'image'            => $pack->image ? 'public/' . $pack->image : null,
+                'image'            => $pack->image ? 'public/' . $pack->image : self::campaignCover($pack),
                 'slug'             => $pack->slug,
                 'purchase_price'   => $pack->purchase_price,
+                'campaign_label'   => $pack->campaign_key === '12_12' ? '12.12 Mega Offer' : null,
                 'is_wholesale'     => 0,
             ],
         ]);
+    }
+
+    private static function campaignCover(KittenPack $pack): ?string
+    {
+        if ($pack->campaign_key !== '12_12') {
+            return null;
+        }
+        foreach (config('offer.combos', []) as $offer) {
+            if ('12-12-'.\Illuminate\Support\Str::slug($offer['name']) === $pack->slug) {
+                return 'frontEnd/images/offers/'.rawurlencode($offer['image_dir']).'/'.rawurlencode($offer['cover_image']);
+            }
+        }
+
+        return null;
     }
 }

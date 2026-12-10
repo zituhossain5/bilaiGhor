@@ -18,6 +18,12 @@
 @endphp
 
 <div class="row">
+    @if($pack && $pack->campaign_key)
+        <div class="col-12"><div class="alert alert-warning">
+            12.12 campaign offer ({{ $pack->campaign_starts_at?->format('d/m/Y H:i') }} – {{ $pack->campaign_ends_at?->format('d/m/Y H:i') }}).
+            Link every included item to its exact product before enabling. Campaign dates and stock are checked on the server at cart and checkout.
+        </div></div>
+    @endif
     <div class="col-lg-8">
         <div class="card">
             <div class="card-header">

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\InsufficientStockException;
 use App\Models\InventoryMovement;
 use App\Models\InventoryStock;
+use App\Models\KittenPack;
 use App\Models\KittenPackItem;
 use App\Models\Order;
 use App\Models\OrderDetails;
@@ -270,8 +271,8 @@ class InventoryService
             [$demand, $hasPack] = self::orderDemand($order);
 
             if ($hasPack) {
-                // A component dropped from the pack after this order reserved it
-                // is no longer shipped — hand its reservation back.
+                // Legacy orders may still depend on the live pack. New orders use
+                // their saved component snapshot, so later pack edits cannot change demand.
                 foreach (self::ledgerProductIds((int) $order->id)->diff(array_keys($demand)) as $productId) {
                     $row = self::stockRow((int) $productId, lock: true, excludeOrderId: (int) $order->id);
                     if (!$row) {
@@ -484,12 +485,17 @@ class InventoryService
      */
     private static function orderDemand(Order $order): array
     {
-        $lines = OrderDetails::where('order_id', $order->id)->get()
+        $lines = OrderDetails::where('order_id', $order->id)->with('components')->get()
             ->map(fn ($detail) => [
                 'product_id'     => (int) $detail->product_id,
                 'kitten_pack_id' => (int) ($detail->kitten_pack_id ?? 0),
                 'qty'            => (int) $detail->qty,
                 'name'           => $detail->product_name ?? ('#' . $detail->product_id),
+                'components'     => $detail->components->map(fn ($component) => [
+                    'product_id' => (int) $component->product_id,
+                    'quantity' => (int) $component->quantity,
+                    'name' => $component->product_name,
+                ])->all(),
             ]);
 
         $hasPack = false;
@@ -520,9 +526,20 @@ class InventoryService
     /** Has at least one included item, and every included item is linked to a product. */
     public static function packIsShippable(int $packId): bool
     {
-        $included = KittenPackItem::where('kitten_pack_id', $packId)->where('is_included', true);
+        $pack = KittenPack::find($packId);
+        if (!$pack || !$pack->isPurchasableNow()) {
+            return false;
+        }
 
-        return (clone $included)->exists() && !(clone $included)->whereNull('product_id')->exists();
+        $items = KittenPackItem::where('kitten_pack_id', $packId)->where('is_included', true)->get();
+        if ($items->isEmpty() || $items->contains(fn ($item) => !$item->product_id || (int) $item->quantity < 1)) {
+            return false;
+        }
+
+        $ids = $items->pluck('product_id')->unique();
+        return Product::whereIn('id', $ids)->where('status', 1)
+            ->where('approval_status', 'approved')->where('is_digital', 0)->count() === $ids->count()
+            && !\App\Models\ProductVariantPrice::whereIn('product_id', $ids)->exists();
     }
 
     /** How many whole packs the included products can make right now: min(floor(available / qty)). */
@@ -586,6 +603,12 @@ class InventoryService
             if ($packId > 0) {
                 $hasPack = true;
                 $packName = (string) ($line['name'] ?? ('Pack #' . $packId));
+                if (!empty($line['components'])) {
+                    foreach ($line['components'] as $component) {
+                        $add((int) $component['product_id'], $qty * (int) $component['quantity'], $packName . ' — ' . $component['name']);
+                    }
+                    continue;
+                }
                 $components = self::packComponents($packId);
                 $names = Product::whereIn('id', array_keys($components))->pluck('name', 'id');
                 foreach ($components as $productId => $perPack) {

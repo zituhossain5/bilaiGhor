@@ -7,6 +7,7 @@ return [
     // product ID in each database; checkout uses only the saved DB mapping.
     'product_names' => [
         'P0001' => 'Bellotta Pouch Adult Tuna & Chicken Flavor 85g',
+        'P0244' => 'Dr. Clump Clumping Cat Litter Lemon Flavor 10 Ltr',
         'P0237' => 'Whiskas Dry Cat Food Adult 1+ Years Tuna 3kg',
         'P0239' => 'PawPaw Can Adult 1+ Years Fish in Jelly 400g',
         'P0240' => 'Cat Grass 6pcs Teething Stick Chicken Flavor for Cat 30g',
@@ -50,8 +51,8 @@ return [
             'cover_image' => 'cat-care-combo-pack-bangladesh-bilai-ghor.png',
             'items' => [
                 ['name' => 'SmartHeart Dry Food 1.2kg', 'quantity' => 1, 'product_code' => 'P0249'],
-                // Asset shows 5L; catalog has Lavender/Lemon 10L. Await exact SKU.
-                ['name' => 'Dr. Clump Cat Litter (10 Ltr Pack)', 'quantity' => 1],
+                // The offer ships Lemon 10L; the illustrative asset shows 5L.
+                ['name' => 'Dr. Clump Cat Litter (10 Ltr Pack)', 'quantity' => 1, 'product_code' => 'P0244'],
                 ['name' => 'Bellotta Pouch', 'quantity' => 2, 'product_code' => 'P0001'],
                 ['name' => 'Deworming Tablet', 'quantity' => 1, 'product_code' => 'P0276'],
             ],
@@ -103,8 +104,8 @@ return [
             'cover_image' => 'cat-care-combo-pack-bangladesh-bilai-ghor.png',
             'items' => [
                 ['name' => 'Whiskas Dry Food (3kg)', 'quantity' => 1, 'product_code' => 'P0237'],
-                // Asset shows 5L; catalog has Lavender/Lemon 10L. Await exact SKU.
-                ['name' => 'Cat Litter (Dr. Clump 10L)', 'quantity' => 1],
+                // The offer ships Lemon 10L; the illustrative asset shows 5L.
+                ['name' => 'Cat Litter (Dr. Clump 10L)', 'quantity' => 1, 'product_code' => 'P0244'],
                 ['name' => 'Rechargeable Toy (Motion Sensor Ball)', 'quantity' => 1, 'product_code' => 'P0283'],
                 ['name' => 'Flea Killer (2.5ml)', 'quantity' => 1, 'product_code' => 'P0282'],
                 ['name' => 'Deworming Tablet', 'quantity' => 1, 'product_code' => 'P0276'],

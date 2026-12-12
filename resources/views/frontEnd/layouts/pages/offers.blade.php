@@ -85,6 +85,7 @@
                             <button type="button" disabled>Buy Now</button>
                             @endif
                         </div>
+                        <p class="bilai-offer-feedback" role="status" aria-live="polite"></p>
                     </div>
                 </article>
                 @endforeach

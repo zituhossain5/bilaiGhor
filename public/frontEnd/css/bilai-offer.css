@@ -74,7 +74,7 @@
 
 .bilai-offer-media {
     position: relative;
-    aspect-ratio: 430 / 530;
+    aspect-ratio: 430 / 435;
     overflow: hidden;
     background: #fff;
 }
@@ -121,7 +121,7 @@
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
 }
 
 .bilai-offer-no-image {
@@ -301,6 +301,10 @@
     color: var(--bilai-muted);
     cursor: not-allowed;
 }
+.bilai-offer-feedback:empty { display: none; }
+.bilai-offer-feedback { margin: 10px 0 0; font-size: 14px; line-height: 1.4; }
+.bilai-offer-feedback.is-success { color: #237045; }
+.bilai-offer-feedback.is-error { color: #a33a25; }
 
 @media (max-width: 991px) {
     .bilai-offer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

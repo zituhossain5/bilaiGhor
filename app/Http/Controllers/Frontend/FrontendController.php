@@ -1674,7 +1674,7 @@ $brands = Brand::where('status', 1)
 
         if ($orderCount >= $limitQty) {
             if ($wantsJson) {
-                return response()->json(['success' => false, 'message' => 'Order limit exceeded']);
+                return response()->json(['success' => false, 'message' => 'Order limit exceeded. Please try later.'], 422);
             }
             return redirect()->back()->with('show_order_limit_modal', true);
         }
@@ -1684,10 +1684,10 @@ $brands = Brand::where('status', 1)
         $available    = $pack->available_stock;
 
         if ($available <= 0) {
-            Toastr::error('এই প্যাকটি বর্তমানে স্টক আউট, অর্ডার করা যাবে না।', 'স্টক আউট!');
             if ($wantsJson) {
-                return response()->json(['success' => false, 'message' => 'স্টক আউট']);
+                return response()->json(['success' => false, 'message' => 'This combo is currently unavailable because one or more items are out of stock.'], 422);
             }
+            Toastr::error('এই প্যাকটি বর্তমানে স্টক আউট, অর্ডার করা যাবে না।', 'স্টক আউট!');
             return redirect()->back();
         }
 
@@ -1696,25 +1696,30 @@ $brands = Brand::where('status', 1)
         $totalRequested = ($isBuyNow || !$existing ? 0 : (int) $existing->qty) + $requestedQty;
 
         if ($totalRequested > $available) {
+            if ($wantsJson) {
+                return response()->json(['success' => false, 'message' => 'This combo does not have enough stock for the requested quantity.'], 422);
+            }
             Toastr::error(
                 'স্টকে যত আছে তার বেশি অর্ডার করা যাবে না। সর্বোচ্চ ' . $available . ' টি নিতে পারবেন।',
                 'স্টক সীমা!'
             );
-            if ($wantsJson) {
-                return response()->json(['success' => false, 'message' => 'স্টক সীমা']);
-            }
             return redirect()->back();
         }
 
         $line = KittenPackCart::put($pack, $requestedQty, $isBuyNow);
 
-        Toastr::success('Product added to cart successfully', 'Success!');
+        if (!$wantsJson) {
+            Toastr::success('Product added to cart successfully', 'Success!');
+        }
 
         if ($wantsJson) {
             return response()->json([
                 'success' => true,
                 'qty'     => (int) $line->qty,
                 'price'   => (float) $line->price,
+                'cart_count' => \Cart::instance('shopping')->count(),
+                'redirect' => $isBuyNow ? route('customer.checkout') : null,
+                'message' => $pack->name.' added to cart.',
             ]);
         }
 

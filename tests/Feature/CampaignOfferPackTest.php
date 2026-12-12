@@ -32,8 +32,9 @@ class CampaignOfferPackTest extends TestCase
         ]);
     }
 
-    public function test_offer_page_keeps_unmapped_campaigns_unavailable(): void
+    public function test_offer_page_keeps_disabled_campaigns_unavailable(): void
     {
+        KittenPack::where('slug', '12-12-monthly-ration-combo')->firstOrFail()->update(['status' => 0]);
         $this->get('/offer')
             ->assertOk()
             ->assertSee('Kitten Welcome Box')
@@ -58,8 +59,41 @@ class CampaignOfferPackTest extends TestCase
         $megaPack = KittenPack::where('slug', '12-12-mega-stock-up-box')->firstOrFail();
         $this->assertSame($tower->id, (int) $towerPack->items()->first()->product_id);
         $this->assertTrue($towerPack->fresh()->status);
-        $this->assertNull($megaPack->items()->where('sort_order', 2)->first()->product_id);
-        $this->assertFalse($megaPack->fresh()->status);
+        $this->assertNotSame($wrongToy->id, (int) $megaPack->items()->where('sort_order', 2)->first()->product_id);
+    }
+
+    public function test_confirmed_lemon_litter_maps_both_offers_without_changing_stock(): void
+    {
+        $litter = Product::where('product_code', 'P0244')->first();
+        if (!$litter) {
+            $litter = $this->product(5, 100);
+            $litter->update([
+                'product_code' => 'P0244',
+                'name' => 'Dr. Clump Clumping Cat Litter Lemon Flavor 10 Ltr',
+            ]);
+        }
+        $before = InventoryService::available($litter->id);
+        foreach (['12-12-monthly-ration-combo', '12-12-mega-stock-up-box'] as $slug) {
+            $pack = KittenPack::where('slug', $slug)->firstOrFail();
+            $pack->items()->whereIn('name', [
+                'Dr. Clump Cat Litter (10 Ltr Pack)',
+                'Cat Litter (Dr. Clump 10L)',
+            ])->update(['product_id' => null]);
+            $pack->update(['status' => 0]);
+        }
+
+        $migration = require database_path('migrations/2026_12_12_000001_link_1212_litter_components.php');
+        $migration->up();
+
+        foreach (['12-12-monthly-ration-combo', '12-12-mega-stock-up-box'] as $slug) {
+            $pack = KittenPack::where('slug', $slug)->firstOrFail();
+            $this->assertSame($litter->id, (int) $pack->items()
+                ->whereIn('name', ['Dr. Clump Cat Litter (10 Ltr Pack)', 'Cat Litter (Dr. Clump 10L)'])
+                ->firstOrFail()->product_id);
+            $fullyMapped = !$pack->items()->where('is_included', true)->whereNull('product_id')->exists();
+            $this->assertSame($fullyMapped, $pack->status);
+        }
+        $this->assertSame($before, InventoryService::available($litter->id));
     }
 
     private function product(int $stock, int $cost): Product
@@ -174,13 +208,21 @@ class CampaignOfferPackTest extends TestCase
         try {
             $this->postJson(route('kitten.packs.cart', $pack->id), [
                 'qty' => 1, 'price' => 1,
-            ])->assertOk()->assertJsonPath('price', 569);
+            ])->assertOk()
+                ->assertJsonPath('price', 569)
+                ->assertJsonPath('cart_count', 1)
+                ->assertJsonPath('redirect', null)
+                ->assertJsonPath('message', $pack->name.' added to cart.');
             $this->assertSame(569, (int) KittenPackCart::findRow($pack)->price);
             $this->assertSame('12.12 Mega Offer', KittenPackCart::findRow($pack)->options->get('campaign_label'));
 
             $pack->update(['price' => 600]);
             $this->assertNull(KittenPackCart::refreshPurchasableRows());
             $this->assertSame(600, (int) KittenPackCart::findRow($pack)->price);
+
+            $this->postJson(route('kitten.packs.cart', $pack->id), [
+                'qty' => 1, 'order_now' => 1,
+            ])->assertOk()->assertJsonPath('redirect', route('customer.checkout'));
 
             $pack->update(['campaign_ends_at' => now()->subSecond()]);
             $this->assertNotNull(KittenPackCart::refreshPurchasableRows());

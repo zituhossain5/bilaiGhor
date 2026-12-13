@@ -378,7 +378,7 @@ class ProductController extends Controller
         }
 
         Toastr::success('Product created successfully!');
-        return redirect()->route('products.index');
+        return redirect()->route($product->vendor_id === null ? 'inhouse.products.index' : 'products.index');
     }
 
     // ================================
@@ -700,7 +700,7 @@ class ProductController extends Controller
         }
 
         Toastr::success('Product updated successfully!');
-        return redirect()->route('products.index');
+        return redirect()->route($product->vendor_id === null ? 'inhouse.products.index' : 'products.index');
     }
 
     /** The gallery is required when creating a product, so each uploaded image needs alt text. */

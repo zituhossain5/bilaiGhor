@@ -7,6 +7,7 @@ return [
     // product ID in each database; checkout uses only the saved DB mapping.
     'product_names' => [
         'P0001' => 'Bellotta Pouch Adult Tuna & Chicken Flavor 85g',
+        'P0254' => 'Bellotta Pouch Tuna & Salmon Wet Cat Food – 85g',
         'P0244' => 'Dr. Clump Clumping Cat Litter Lemon Flavor 10 Ltr',
         'P0237' => 'Whiskas Dry Cat Food Adult 1+ Years Tuna 3kg',
         'P0239' => 'PawPaw Can Adult 1+ Years Fish in Jelly 400g',
@@ -53,7 +54,7 @@ return [
                 ['name' => 'SmartHeart Dry Food 1.2kg', 'quantity' => 1, 'product_code' => 'P0249'],
                 // The offer ships Lemon 10L; the illustrative asset shows 5L.
                 ['name' => 'Dr. Clump Cat Litter (10 Ltr Pack)', 'quantity' => 1, 'product_code' => 'P0244'],
-                ['name' => 'Bellotta Pouch', 'quantity' => 2, 'product_code' => 'P0001'],
+                ['name' => 'Bellotta Pouch Tuna & Salmon Wet Cat Food – 85g', 'quantity' => 2, 'product_code' => 'P0254'],
                 ['name' => 'Deworming Tablet', 'quantity' => 1, 'product_code' => 'P0276'],
             ],
         ],

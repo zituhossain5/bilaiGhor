@@ -96,6 +96,49 @@ class CampaignOfferPackTest extends TestCase
         $this->assertSame($before, InventoryService::available($litter->id));
     }
 
+    public function test_monthly_offer_replaces_chicken_with_tuna_salmon_without_changing_inventory(): void
+    {
+        $chicken = Product::where('product_code', 'P0001')->first();
+        if (!$chicken) {
+            $chicken = $this->product(18, 40);
+            $chicken->update([
+                'product_code' => 'P0001',
+                'name' => 'Bellotta Pouch Adult Tuna & Chicken Flavor 85g',
+            ]);
+        }
+        $salmon = Product::where('product_code', 'P0254')->first();
+        if (!$salmon) {
+            $salmon = $this->product(5, 45);
+            $salmon->update([
+                'product_code' => 'P0254',
+                'name' => 'Bellotta Pouch Tuna & Salmon Wet Cat Food – 85g',
+            ]);
+        }
+
+        $pack = KittenPack::where('slug', '12-12-monthly-ration-combo')->firstOrFail();
+        $pack->items()->where('sort_order', 2)->update([
+            'product_id' => $chicken->id,
+            'name' => $chicken->name,
+        ]);
+        $beforeChicken = InventoryService::available($chicken->id);
+        $beforeSalmon = InventoryService::available($salmon->id);
+
+        $migration = require database_path('migrations/2026_12_13_000001_replace_monthly_offer_bellotta_component.php');
+        $migration->up();
+        $migration->up(); // safe to run again
+
+        $item = $pack->items()->where('sort_order', 2)->firstOrFail();
+        $this->assertSame($salmon->id, (int) $item->product_id);
+        $this->assertSame('Bellotta Pouch Tuna & Salmon Wet Cat Food – 85g', $item->name);
+        $this->assertSame(2, (int) $item->quantity);
+        $this->assertSame($beforeChicken, InventoryService::available($chicken->id));
+        $this->assertSame($beforeSalmon, InventoryService::available($salmon->id));
+
+        $this->get('/offer')->assertOk()
+            ->assertSee('Bellotta Pouch Tuna & Salmon Wet Cat Food – 85g')
+            ->assertSee('bellotta-pouch-tuna-salmon-85g-bangladesh.png');
+    }
+
     private function product(int $stock, int $cost): Product
     {
         $id = Str::random(12);

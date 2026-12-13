@@ -67,6 +67,13 @@ class AccountingIntegrityTest extends TestCase
             ->where('source', 'sale')
             ->where('source_id', $order->id)
             ->count());
+
+        $order->update(['amount' => 925]);
+        $settled = FundHelper::creditSale($order, 'Revised order settled');
+        $this->assertSame($first->id, $settled->id);
+        $this->assertEquals(925, $settled->fresh()->amount);
+        $this->assertSame(1, FundTransaction::includedInAccounting()
+            ->where('source', 'sale')->where('source_id', $order->id)->count());
     }
 
     public function test_unpaid_order_cannot_create_a_sale_credit(): void

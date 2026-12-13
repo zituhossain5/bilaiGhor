@@ -21,10 +21,12 @@ use App\Services\CouponService;
 use App\Services\CourierDispatchService;
 use App\Services\FraudCheck\FraudCheckLookup;
 use App\Services\InventoryService;
+use App\Services\OrderPaymentService;
 use App\Services\PathaoService;
 use App\Services\RedXService;
 use App\Services\RewardPointService;
 use App\Support\FraudPhone;
+use App\Support\DeliveryLocation;
 use App\Support\TrafficSourceDetector;
 use Brian2694\Toastr\Facades\Toastr;
 use Gloudemans\Shoppingcart\Facades\Cart;
@@ -387,7 +389,17 @@ class OrderController extends Controller
             'address'         => 'required|string|max:256',
             'line_discount'   => 'nullable|array',
             'line_discount.*' => 'nullable|numeric|min:0',
+            'delivery_charge' => 'required|integer|min:0',
+            'district_id'     => 'required|integer|exists:districts,id',
+            'thana_id'        => 'required|integer|exists:thanas,id',
+            'post_code'       => 'nullable|string|max:20',
         ]);
+
+        if (!DeliveryLocation::validateDistrictThana((int) $validated['district_id'], (int) $validated['thana_id'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'thana_id' => 'The selected Thana does not belong to this district.',
+            ]);
+        }
 
         $cart = Cart::instance(self::POS_CART)->content();
         if ($cart->isEmpty()) {
@@ -406,6 +418,7 @@ class OrderController extends Controller
 
             return [
                 'product_id'       => (int) $item->id,
+                'details_id'       => $item->options->details_id ?? null,
                 'name'             => $item->name,
                 'qty'              => (int) $item->qty,
                 'price'            => (float) $item->price,
@@ -421,61 +434,108 @@ class OrderController extends Controller
             $order = DB::transaction(function () use ($validated, $lines) {
                 $order = Order::whereKey($validated['order_id'])->lockForUpdate()->firstOrFail();
 
-                InventoryService::reconcileOrderStock(
-                    $order,
-                    $lines->map(fn ($l) => ['product_id' => $l['product_id'], 'qty' => $l['qty'], 'name' => $l['name']]),
-                    (int) $order->order_status,
-                    strict: true,
-                    adminId: Auth::guard('admin')->id()
-                );
+                $savedLines = OrderDetails::where('order_id', $order->id)->lockForUpdate()->get();
+                $linesChanged = !$this->cartMatchesSavedDetails($lines, $savedLines);
+                if ($linesChanged) {
+                    InventoryService::reconcileOrderStock(
+                        $order,
+                        $lines->map(fn ($l) => ['product_id' => $l['product_id'], 'qty' => $l['qty'], 'name' => $l['name']]),
+                        (int) $order->order_status,
+                        strict: true,
+                        adminId: Auth::guard('admin')->id()
+                    );
 
-                $vendors = Product::whereIn('id', $lines->pluck('product_id'))->pluck('vendor_id', 'id');
-
-                OrderDetails::where('order_id', $order->id)->delete();
-                foreach ($lines as $line) {
-                    OrderDetails::create([
-                        'order_id'         => $order->id,
-                        'product_id'       => $line['product_id'],
-                        'vendor_id'        => $vendors[$line['product_id']] ?? null,
-                        'product_name'     => $line['name'],
-                        'purchase_price'   => $line['purchase_price'],
-                        'sale_price'       => $line['price'],
-                        'product_discount' => $line['discount'],
-                        'line_total'       => ($line['price'] - $line['discount']) * $line['qty'],
-                        'qty'              => $line['qty'],
-                        'product_color'    => $line['color_id'],
-                        'product_size'     => $line['size_id'],
-                        'variant_price_id' => $line['variant_price_id'],
-                    ]);
+                    $vendors = Product::whereIn('id', $lines->pluck('product_id'))->pluck('vendor_id', 'id');
+                    OrderDetails::where('order_id', $order->id)->delete();
+                    foreach ($lines as $line) {
+                        OrderDetails::create([
+                            'order_id'         => $order->id,
+                            'product_id'       => $line['product_id'],
+                            'vendor_id'        => $vendors[$line['product_id']] ?? null,
+                            'product_name'     => $line['name'],
+                            'purchase_price'   => $line['purchase_price'],
+                            'sale_price'       => $line['price'],
+                            'product_discount' => $line['discount'],
+                            'line_total'       => ($line['price'] - $line['discount']) * $line['qty'],
+                            'qty'              => $line['qty'],
+                            'product_color'    => $line['color_id'],
+                            'product_size'     => $line['size_id'],
+                            'variant_price_id' => $line['variant_price_id'],
+                        ]);
+                    }
                 }
 
                 $subtotal = $lines->sum(fn ($l) => $l['price'] * $l['qty']);
                 $lineDiscount = $lines->sum(fn ($l) => $l['discount'] * $l['qty']);
                 $couponDiscount = (float) Session::get('pos_discount', 0);
-                $shipping = (float) $order->shipping_charge; // kept current by updateOrderShipping
-                $amount = max(0, $subtotal + $shipping - $couponDiscount - $lineDiscount - (float) $order->reward_discount_amount);
+                $oldShipping = (float) $order->shipping_charge;
+                $shipping = (int) round((float) $validated['delivery_charge']);
+                // A delivery-only edit must keep the historical order total components intact.
+                $amount = $linesChanged
+                    ? max(0, $subtotal + $shipping - $couponDiscount - $lineDiscount - (float) $order->reward_discount_amount)
+                    : max(0, (float) $order->amount - $oldShipping + $shipping);
                 if (($order->order_purpose ?: 'sale') !== 'sale' && $amount > 0) {
                     throw \Illuminate\Validation\ValidationException::withMessages([
                         'order_purpose' => 'A non-sale order must keep a zero total. Reclassify it as a sale before changing its price.',
                     ]);
                 }
 
-                $order->forceFill([
-                    'amount'     => (int) round($amount),
-                    'discount'   => (int) round($couponDiscount + $lineDiscount),
+                $payment = OrderPaymentService::currentPayment($order);
+                $paymentStatus = strtolower((string) ($payment?->payment_status ?? $order->payment_status ?? 'pending'));
+                // Pending COD payment.amount is a payable snapshot, not cash received.
+                $paid = OrderPaymentService::receivedForOrderEdit($order, $payment);
+                if ($paid > $amount) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'delivery_charge' => 'The new total is below money already received. Record the customer refund before reducing this charge.',
+                    ]);
+                }
+                $newPaymentStatus = in_array($paymentStatus, ['paid', 'partial'], true)
+                    ? OrderPaymentService::statusFromAmounts($paid, $amount)
+                    : $paymentStatus;
+
+                $attributes = [
+                    'amount' => (int) round($amount),
+                    'shipping_charge' => $shipping,
+                    'paid_amount' => $paid,
+                    'due_amount' => OrderPaymentService::dueAmount($paid, $amount),
+                    'payment_status' => $newPaymentStatus,
                     'updated_by' => Auth::guard('admin')->id(),
-                ])->save();
+                ];
+                if ($linesChanged) {
+                    $attributes['discount'] = (int) round($couponDiscount + $lineDiscount);
+                }
+                $order->forceFill($attributes)->save();
 
                 Shipping::where('order_id', $order->id)->update([
                     'name'    => $validated['name'],
                     'phone'   => $validated['phone'],
                     'address' => $validated['address'],
+                    'district_id' => (int) $validated['district_id'],
+                    'division_id' => DeliveryLocation::divisionIdForDistrict((int) $validated['district_id']),
+                    'thana_id' => (int) $validated['thana_id'],
+                    'upazila_id' => (int) $validated['thana_id'],
+                    'post_code' => $validated['post_code'] ?? null,
+                    'area' => DeliveryLocation::shippingLabel((int) $validated['district_id'], (int) $validated['thana_id']),
                 ]);
 
-                // An unpaid payment row carries the amount due — keep it equal to the new total.
-                Payment::where('order_id', $order->id)
-                    ->where('payment_status', '!=', 'paid')
-                    ->update(['amount' => $order->amount]);
+                // Pending COD rows store the payable snapshot. Paid/partial rows
+                // store received cash, which must not be changed by delivery edits.
+                if ($payment) {
+                    if (!in_array($paymentStatus, ['paid', 'partial'], true)) {
+                        $payment->amount = $order->amount;
+                    }
+                    $payment->payment_status = $newPaymentStatus;
+                    $payment->save();
+                }
+
+                if ($oldShipping !== (float) $shipping) {
+                    Log::info('Admin changed customer delivery charge', [
+                        'order_id' => $order->id,
+                        'old' => $oldShipping,
+                        'new' => $shipping,
+                        'admin_id' => Auth::guard('admin')->id(),
+                    ]);
+                }
 
                 return $order;
             });
@@ -489,6 +549,30 @@ class OrderController extends Controller
         Toastr::success('অর্ডার আপডেট হয়েছে।', 'সফল');
 
         return redirect()->route('admin.order.process', $order->invoice_id);
+    }
+
+    private function cartMatchesSavedDetails($lines, $savedLines): bool
+    {
+        if ($lines->count() !== $savedLines->count()) return false;
+        $saved = $savedLines->keyBy('id');
+        $seen = [];
+        foreach ($lines as $line) {
+            $detail = $line['details_id'] ? $saved->get($line['details_id']) : null;
+            if (!$detail
+                || isset($seen[$detail->id])
+                || (int) $detail->product_id !== $line['product_id']
+                || (string) $detail->product_name !== (string) $line['name']
+                || (int) $detail->qty !== $line['qty']
+                || abs((float) $detail->sale_price - $line['price']) > 0.001
+                || abs((float) $detail->product_discount - $line['discount']) > 0.001
+                || (int) $detail->product_color !== (int) $line['color_id']
+                || (int) $detail->product_size !== (int) $line['size_id']
+                || (int) $detail->variant_price_id !== (int) $line['variant_price_id']) {
+                return false;
+            }
+            $seen[$detail->id] = true;
+        }
+        return true;
     }
 
     // ---- session cart used by the edit page (and the POS page in phase 3) ----
@@ -523,7 +607,32 @@ class OrderController extends Controller
 
     public function cart_details(Request $request)
     {
-        return view($request->layout === 'edit' ? 'backEnd.order.cart_details_edit' : 'backEnd.order.cart_details');
+        if ($request->layout === 'edit') {
+            $order = Order::findOrFail((int) $request->order_id);
+            $previewLines = Cart::instance(self::POS_CART)->content()->map(fn ($item) => [
+                'details_id' => $item->options->details_id ?? null,
+                'product_id' => (int) $item->id,
+                'name' => $item->name,
+                'qty' => (int) $item->qty,
+                'price' => (float) $item->price,
+                'discount' => (float) ($item->options->product_discount ?? 0),
+                'color_id' => $item->options->color_id ?: null,
+                'size_id' => $item->options->size_id ?: null,
+                'variant_price_id' => $item->options->variant_price_id ?: null,
+            ]);
+
+            return view('backEnd.order.cart_details_edit', [
+                'order' => $order,
+                'unchangedLines' => $this->cartMatchesSavedDetails(
+                    $previewLines, OrderDetails::where('order_id', $order->id)->get()
+                ),
+                'previewDelivery' => $request->has('delivery_charge')
+                    ? max(0, (float) $request->query('delivery_charge'))
+                    : (float) $order->shipping_charge,
+            ]);
+        }
+
+        return view('backEnd.order.cart_details');
     }
 
     public function cart_increment(Request $request): JsonResponse

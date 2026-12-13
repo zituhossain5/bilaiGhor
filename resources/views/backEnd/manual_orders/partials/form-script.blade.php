@@ -1,5 +1,6 @@
 @include('backEnd.partials.thana-loader')
 <script src="{{ asset('public/backEnd/assets/libs/select2/js/select2.min.js') }}"></script>
+<script src="{{ asset('public/backEnd/assets/js/order-delivery-charge.js') }}?v=1"></script>
 <script>
 (function () {
     var rowIndex = 0;
@@ -18,8 +19,14 @@
     // overwritten: an existing order keeps its saved charge, and a failed submit keeps
     // what was typed.
     var deliveryInput = document.getElementById('delivery_charge');
-    var deliveryManual = @json($isEdit || old('delivery_charge') !== null);
-    var suggestedCharge = null;
+    var deliveryControl = BgOrderDeliveryCharge({
+        input: deliveryInput,
+        hint: byId('delivery_charge_hint'),
+        suggested: byId('delivery_charge_suggested'),
+        reset: byId('delivery_charge_reset'),
+        manual: @json($isEdit || old('delivery_charge') !== null),
+        onChange: function () { recalc(); }
+    });
 
     /** Fill the Thana list; resolves once it is in place (false if a newer load replaced it). */
     function loadManualThanas(districtId, selectedThanaId) {
@@ -29,8 +36,7 @@
                     if (byId('manual_thana').value) {
                         syncManualThana();
                     } else {
-                        suggestedCharge = null;
-                        recalc();
+                        deliveryControl.setSuggested(null);
                     }
                 }
                 return current;
@@ -41,23 +47,14 @@
         var thana = document.getElementById('manual_thana');
         var option = thana.options[thana.selectedIndex];
         if (!option || !option.value) return;
-        suggestedCharge = parseFloat(option.dataset.charge) || 0;
-        if (!deliveryManual) {
-            deliveryInput.value = suggestedCharge;
-        }
+        deliveryControl.setSuggested(option.dataset.charge);
         if (!document.getElementById('manual_post_code').value) {
             document.getElementById('manual_post_code').value = option.dataset.postCode || '';
         }
-        recalc();
     }
 
     // Show "Area rate: ৳X · Use area rate" only when the charge differs from the area's rate.
-    function syncDeliveryHint() {
-        var differs = suggestedCharge !== null
-            && Math.abs((parseFloat(deliveryInput.value) || 0) - suggestedCharge) > 0.001;
-        document.getElementById('delivery_charge_suggested').textContent = money(suggestedCharge);
-        document.getElementById('delivery_charge_hint').hidden = !differs;
-    }
+    function syncDeliveryHint() { deliveryControl.refreshHint(); }
 
     function selectedProduct(row) {
         var select = row.querySelector('.product-select');
@@ -438,14 +435,6 @@
     document.getElementById('manual_thana').addEventListener('change', syncManualThana);
 
     // Typing a charge makes it stick; the totals already follow it through the calc-input listener.
-    deliveryInput.addEventListener('input', function () { deliveryManual = true; });
-    document.getElementById('delivery_charge_reset').addEventListener('click', function (event) {
-        event.preventDefault();
-        if (suggestedCharge === null) return;
-        deliveryInput.value = suggestedCharge;
-        deliveryManual = false; // follow the area rate again until the next edit
-        recalc();
-    });
 
     document.getElementById('add-row').addEventListener('click', function () { addRow(); });
     if (purposeInput) purposeInput.addEventListener('change', recalc);

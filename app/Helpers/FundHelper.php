@@ -35,7 +35,18 @@ class FundHelper
                 ->where('source_id', $lockedOrder->id)
                 ->first();
 
-            return $existing ?: FundTransaction::create([
+            if ($existing) {
+                // A later confirmed payment can settle a revised order total. Keep
+                // the original sale entry and synchronize it instead of adding one.
+                if ((float) $existing->amount !== (float) $lockedOrder->amount) {
+                    $existing->amount = $lockedOrder->amount;
+                    $existing->save();
+                }
+
+                return $existing;
+            }
+
+            return FundTransaction::create([
                 'direction' => 'in',
                 'source' => 'sale',
                 'source_id' => $lockedOrder->id,

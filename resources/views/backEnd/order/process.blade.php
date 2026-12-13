@@ -604,7 +604,8 @@
                 order_id: {{ $data->id }},
                 district_id: $('#adm_process_district').val(),
                 thana_id: $('#adm_process_thana').val(),
-                post_code: $('#adm_process_postcode').val()
+                post_code: $('#adm_process_postcode').val(),
+                preserve_charge: 1
             }).fail(function (xhr) {
                 var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'জোন/পোস্ট কোড সংরক্ষণ ব্যর্থ হয়েছে';
                 if (typeof toastr !== 'undefined') { toastr.error(msg, 'ত্রুটি'); }

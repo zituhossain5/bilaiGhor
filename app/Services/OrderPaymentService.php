@@ -43,6 +43,17 @@ class OrderPaymentService
         return Payment::where('order_id', $order->id)->latest('id')->first();
     }
 
+    /** Pending website COD rows hold the amount payable, not a received payment. */
+    public static function receivedForOrderEdit(Order $order, ?Payment $payment = null): float
+    {
+        $payment ??= self::currentPayment($order);
+        $status = strtolower((string) ($payment?->payment_status ?? $order->payment_status ?? 'pending'));
+
+        return in_array($status, ['paid', 'partial'], true)
+            ? (float) ($payment?->amount ?? $order->paid_amount ?? 0)
+            : 0.0;
+    }
+
     public static function state(Order $order): array
     {
         $payment = self::currentPayment($order);

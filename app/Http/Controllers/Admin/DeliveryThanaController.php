@@ -102,6 +102,7 @@ class DeliveryThanaController extends Controller
             'district_id' => 'required|integer|exists:districts,id',
             'thana_id' => 'required|integer|exists:thanas,id',
             'post_code' => 'nullable|string|max:20',
+            'preserve_charge' => 'sometimes|boolean',
         ]);
 
         if (! DeliveryLocation::validateDistrictThana((int) $data['district_id'], (int) $data['thana_id'])) {
@@ -126,12 +127,14 @@ class DeliveryThanaController extends Controller
             $shipping->area = DeliveryLocation::shippingLabel((int) $data['district_id'], (int) $data['thana_id']);
             $shipping->save();
 
-            $order->shipping_charge = $newCharge;
-            $order->amount = max(0, (float) $order->amount - $oldCharge + $newCharge);
-            $order->save();
+            if (empty($data['preserve_charge'])) {
+                $order->shipping_charge = $newCharge;
+                $order->amount = max(0, (float) $order->amount - $oldCharge + $newCharge);
+                $order->save();
 
-            if ((int) $order->is_manual_order === 1) {
-                OrderPaymentService::syncSnapshot($order);
+                if ((int) $order->is_manual_order === 1) {
+                    OrderPaymentService::syncSnapshot($order);
+                }
             }
 
             return true;

@@ -17,9 +17,11 @@
 <div class="container-fluid mo-page">
     <div class="page-title-box d-flex align-items-center justify-content-between">
         <h4 class="page-title">Manual Orders</h4>
+        @can('order-create')
         <a href="{{ route('admin.manual_orders.create') }}" class="btn btn-primary">
-            <i class="fe-plus"></i> Create Manual Invoice
+            <i class="fe-plus"></i> Add Manual Order
         </a>
+        @endcan
     </div>
 
     <div class="card mb-3">

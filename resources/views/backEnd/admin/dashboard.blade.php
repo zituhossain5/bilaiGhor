@@ -59,19 +59,18 @@
 .sn-sub  { font-size: 12px; color: #9ca3af; margin-top: 2px; }
 
 /* ─── Quick actions ─── */
-.qa-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 20px; }
-@media(max-width:700px){ .qa-grid { grid-template-columns: repeat(2,1fr); } }
+.qa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; margin-bottom: 20px; }
 
 .qa {
-    background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
+    background: var(--bilai-admin-surface-strong, #fdfcf8); border: 1px solid var(--bilai-admin-border, #dccab2); border-radius: 10px;
     padding: 13px 10px; text-align: center; text-decoration: none;
-    color: #374151; font-size: 13px; font-weight: 500;
+    color: var(--bilai-admin-dark, #2a1505); font-size: 13px; font-weight: 600;
     display: flex; flex-direction: column; align-items: center; gap: 5px;
     transition: border-color .15s, background .15s;
 }
-.qa:hover { border-color: #243b22; background: #f6fbf6; color: #243b22; text-decoration: none; }
-.qa svg { width: 18px; height: 18px; stroke: #6b7280; transition: stroke .15s; }
-.qa:hover svg { stroke: #243b22; }
+.qa:hover, .qa:focus-visible { border-color: var(--bilai-admin-orange, #e8861a); background: var(--bilai-admin-stat-soft, #fff8f0); color: var(--bilai-admin-dark, #2a1505); text-decoration: none; }
+.qa svg { width: 18px; height: 18px; stroke: var(--bilai-admin-orange-dark, #c96f00); transition: stroke .15s; }
+.qa:hover svg { stroke: var(--bilai-admin-orange, #e8861a); }
 
 /* ─── Charts ─── */
 .chart-row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; margin-bottom: 20px; }
@@ -173,6 +172,28 @@ table.clean tbody tr:hover td { background: #fafafa; }
         <h1>Dashboard</h1>
         <p>{{ now()->format('l, F j, Y') }}</p>
   </div>
+
+    <div class="section-label">Quick Actions</div>
+    <div class="qa-grid">
+        @can('order-create')
+        <a href="{{ route('admin.manual_orders.create') }}" class="qa"><i data-feather="plus-circle"></i> Add Manual Order</a>
+        @endcan
+        @can('product-create')
+        <a href="{{ route('products.create') }}" class="qa"><i data-feather="plus-circle"></i> Add Product</a>
+        @endcan
+        @can('order-list')
+        <a href="{{ route('admin.orders', ['slug' => 'all']) }}" class="qa"><i data-feather="shopping-cart"></i> View All Orders</a>
+        @endcan
+        @can('product-list')
+        <a href="{{ route('inhouse.products.index') }}" class="qa"><i data-feather="package"></i> View Products</a>
+        @endcan
+        @can('product-list')
+        <a href="{{ route('admin.inventory.dashboard') }}" class="qa"><i data-feather="box"></i> Inventory</a>
+        @endcan
+        @can('purchase-create')
+        <a href="{{ route('purchases.index') }}#new-purchase" class="qa"><i data-feather="file-plus"></i> New Purchase</a>
+        @endcan
+    </div>
 
     <div class="dash-top-row">
 
@@ -440,35 +461,6 @@ table.clean tbody tr:hover td { background: #fafafa; }
             <div class="sn-val">৳{{ number_format($today_delivered_revenue) }}</div>
             <div class="sn-sub">Completed and paid sales recognized today</div>
       </div>
-    </div>
-
-    {{-- ── Quick Actions ── --}}
-    <div class="section-label">Quick Actions</div>
-    <div class="qa-grid">
-        @can('product-create')
-        <a href="{{ route('products.create') }}" class="qa">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            Add Product
-        </a>
-        @endcan
-        @can('order-list')
-        <a href="{{ route('admin.orders',['slug'=>'all']) }}" class="qa">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="2"/></svg>
-            View Orders
-        </a>
-        @endcan
-        @can('category-list')
-        <a href="{{ route('categories.index') }}" class="qa">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-            Categories
-        </a>
-        @endcan
-        @can('product-list')
-        <a href="{{ route('inhouse.products.index') }}" class="qa">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-            Products
-        </a>
-        @endcan
     </div>
 
     {{-- ── Charts ── --}}

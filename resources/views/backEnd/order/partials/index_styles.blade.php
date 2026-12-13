@@ -41,6 +41,22 @@
     }
     .oi-card-head h6 { margin: 0; font-size: 14px; font-weight: 700; color: #1e293b; }
     .oi-card-head h6 i { color: #6366f1; margin-right: 6px; }
+    .oi-status-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .oi-status-shortcut {
+        display: inline-flex; align-items: center; justify-content: center;
+        padding: 5px 12px; border: 1px solid var(--bilai-admin-border, #dccab2);
+        border-radius: 999px; background: var(--bilai-admin-surface-strong, #fdfcf8);
+        color: var(--bilai-admin-dark, #2a1505); font-size: 12px; font-weight: 600;
+        text-decoration: none; white-space: nowrap;
+    }
+    .oi-status-shortcut:hover, .oi-status-shortcut:focus-visible {
+        border-color: var(--bilai-admin-orange, #e8861a);
+        color: var(--bilai-admin-orange-dark, #c96f00); text-decoration: none;
+    }
+    .oi-status-shortcut.is-active {
+        background: var(--bilai-admin-orange, #e8861a);
+        border-color: var(--bilai-admin-orange, #e8861a); color: #fff;
+    }
     .oi-card-body { padding: 16px 18px; }
     .oi-toolbar {
         display: flex;

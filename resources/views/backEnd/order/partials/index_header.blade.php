@@ -6,15 +6,26 @@
             <div class="oi-sub">অর্ডার তালিকা · বাল্ক অ্যাকশন · ফ্রড চেক</div>
         </div>
         <div class="oi-header-actions">
-            <a href="{{ route('admin.order.create') }}" class="btn btn-sm oi-btn-primary">
-                <i class="fas fa-plus me-1"></i> POS অর্ডার
+            @can('order-create')
+            <a href="{{ route('admin.manual_orders.create') }}" class="btn btn-sm oi-btn-primary">
+                <i class="fas fa-plus me-1"></i> Add Manual Order
             </a>
+            @endcan
         </div>
     </div>
 
     <div class="oi-card">
         <div class="oi-card-head">
             <h6><i class="fas fa-list-alt"></i> অর্ডার তালিকা</h6>
+            <nav class="oi-status-shortcuts" aria-label="Filter orders by status">
+                <a href="{{ route('admin.orders', ['slug' => 'all']) }}" @class(['oi-status-shortcut', 'is-active' => $order_status->slug === 'all']) @if($order_status->slug === 'all') aria-current="page" @endif>All</a>
+                @foreach(['pending', 'processing', 'on-the-way', 'in-courier', 'completed', 'unpaid', 'cancelled'] as $statusSlug)
+                    @php($shortcutStatus = $orderstatus->firstWhere('slug', $statusSlug))
+                    @if($shortcutStatus)
+                        <a href="{{ route('admin.orders', ['slug' => $shortcutStatus->slug]) }}" @class(['oi-status-shortcut', 'is-active' => $order_status->slug === $shortcutStatus->slug]) @if($order_status->slug === $shortcutStatus->slug) aria-current="page" @endif>{{ $shortcutStatus->name }}</a>
+                    @endif
+                @endforeach
+            </nav>
         </div>
         <div class="oi-card-body">
             <div class="oi-toolbar order-index-toolbar">

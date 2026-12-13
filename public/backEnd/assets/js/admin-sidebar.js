@@ -1,7 +1,7 @@
 /*
  * Grouped admin sidebar (resources/views/backEnd/layouts/partials/sidebar.blade.php):
  *  - each section label collapses/expands the items after it; the state is remembered per admin
- *    in localStorage (default: all open except Settings); the section of the current page opens
+ *    in localStorage (default: all open except Settings and Tools); the section of the current page opens
  *  - a collapsed section shows its items' badges (e.g. Inventory low stock) next to the label
  *  - "Search menu…" filters items and submenu items; "/" focuses it, Esc clears it,
  *    Enter opens the first match

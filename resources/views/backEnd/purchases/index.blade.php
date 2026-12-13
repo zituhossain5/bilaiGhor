@@ -156,7 +156,7 @@
 
     <div class="row">
         <div class="col-lg-8 mb-4">
-            <div class="card mb-4">
+            <div class="card mb-4" id="new-purchase">
                 <div class="card-header py-3">
                     <h6 class="m-0 font-weight-bold text-primary"><i class="fe-plus-circle me-1"></i> New Purchase Entry</h6>
                 </div>

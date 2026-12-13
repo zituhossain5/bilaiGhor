@@ -146,15 +146,81 @@ class WebsiteOrderDeliveryChargeEditTest extends TestCase
         [$order, $line, , $thana] = $this->websiteOrder();
         $controller = app(OrderController::class);
         $controller->order_edit($order->invoice_id);
+        $beforeMovements = InventoryMovement::where('order_id', $order->id)->count();
         $request = $this->request($order, $thana, 100);
         $request->merge(['line_discount' => [$line->id => 10]]);
 
         $controller->order_update($request);
 
         $this->assertSame(100, (int) $order->fresh()->shipping_charge);
-        $this->assertSame(310, (int) $order->fresh()->amount);
-        $this->assertSame(50, (int) $order->fresh()->discount);
-        $this->assertSame(10, (int) OrderDetails::where('order_id', $order->id)->firstOrFail()->product_discount);
+        $this->assertSame(320, (int) $order->fresh()->amount);
+        $this->assertSame(40, (int) $order->fresh()->discount);
+        $savedLine = OrderDetails::where('order_id', $order->id)->firstOrFail();
+        $this->assertSame(10, (int) $savedLine->line_discount);
+        $this->assertSame(250, (int) $savedLine->line_total);
+        $this->assertSame(0, (int) $savedLine->product_discount);
+        $this->assertSame(320, (int) $order->fresh()->due_amount);
+        $this->assertSame($beforeMovements, InventoryMovement::where('order_id', $order->id)->count());
+    }
+
+    public function test_line_discount_is_not_multiplied_when_quantity_changes(): void
+    {
+        [$order, $line, , $thana] = $this->websiteOrder();
+        $controller = app(OrderController::class);
+        $controller->order_edit($order->invoice_id);
+        $cart = \Gloudemans\Shoppingcart\Facades\Cart::instance('pos_shopping');
+        $row = $cart->content()->first();
+        $cart->update($row->rowId, 3);
+
+        $request = $this->request($order, $thana, 100);
+        $request->merge(['line_discount' => [$line->id => 15]]);
+        $controller->order_update($request);
+
+        $saved = $order->orderdetails()->firstOrFail();
+        $this->assertSame(15, (int) $saved->line_discount);
+        $this->assertSame(375, (int) $saved->line_total);
+        $this->assertSame(445, (int) $order->fresh()->amount);
+    }
+
+    public function test_line_discount_cannot_exceed_full_line_price(): void
+    {
+        [$order, $line, , $thana] = $this->websiteOrder();
+        $controller = app(OrderController::class);
+        $controller->order_edit($order->invoice_id);
+        $request = $this->request($order, $thana, 100);
+        $request->merge(['line_discount' => [$line->id => 300]]);
+
+        try {
+            $controller->order_update($request);
+            $this->fail('Discount above the full line price must be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('line_discount', $exception->errors());
+        }
+
+        $this->assertSame(300, (int) $order->fresh()->amount);
+        $this->assertSame($line->id, $order->orderdetails()->firstOrFail()->id);
+    }
+
+    public function test_edit_preview_subtracts_discount_once(): void
+    {
+        [$order] = $this->websiteOrder();
+        $controller = app(OrderController::class);
+        $controller->order_edit($order->invoice_id);
+        $cart = \Gloudemans\Shoppingcart\Facades\Cart::instance('pos_shopping');
+        $row = $cart->content()->first();
+
+        $controller->product_discount(Request::create('/', 'GET', [
+            'id' => $row->rowId, 'discount' => 15, 'layout' => 'edit',
+        ]));
+
+        $rows = $controller->cart_content(Request::create('/', 'GET', ['layout' => 'edit']))->render();
+        $summary = $controller->cart_details(Request::create('/', 'GET', [
+            'layout' => 'edit', 'order_id' => $order->id, 'delivery_charge' => 150,
+        ]))->render();
+
+        $this->assertStringContainsString('245.00', $rows);
+        $this->assertStringContainsString('15.00', $summary);
+        $this->assertStringContainsString('365.00', $summary);
     }
 
     public function test_reducing_total_below_money_received_requires_refund_first(): void

@@ -2,7 +2,7 @@
     $cartLines = Cart::instance('pos_shopping')->content();
     $subtotalNum = (float) str_replace(',', '', (string) Cart::instance('pos_shopping')->subtotal());
     $shippingNum = (int) round($previewDelivery ?? $order->shipping_charge);
-    $itemDiscount = $cartLines->sum(fn ($line) => (float) ($line->options->product_discount ?? 0) * $line->qty);
+    $itemDiscount = $cartLines->sum(fn ($line) => (float) ($line->options->product_discount ?? 0));
     $orderDiscount = $unchangedLines
         ? max(0, $subtotalNum + (float) $order->shipping_charge - (float) $order->amount - $itemDiscount)
         : (float) Session::get('pos_discount', 0) + (float) $order->reward_discount_amount;

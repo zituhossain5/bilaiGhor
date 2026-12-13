@@ -76,31 +76,6 @@
 </li>
 @endcanany
 
-{{-- Delivery --}}
-@canany(['shipping-list', 'shipping-create', 'shipping-edit', 'delivery-boy-list', 'delivery-withdrawal-list', 'delivery-location-list'])
-@php $act = $on('admin.delivery.*', 'admin.delivery-boys.*'); @endphp
-<li @class(['menuitem-active' => $act])>
-  <a href="#sidebar-delivery-module" data-bs-toggle="collapse">
-    <i data-feather="truck"></i>
-    <span>Delivery</span>
-    <span class="menu-arrow"></span>
-  </a>
-  <div @class(['collapse', 'show' => $act]) id="sidebar-delivery-module">
-    <ul class="nav-second-level">
-      @can('delivery-boy-list')
-      <li><a href="{{ route('admin.delivery-boys.index') }}"><i data-feather="users"></i> Delivery persons</a></li>
-      @endcan
-      @can('delivery-withdrawal-list')
-      <li><a href="{{ route('admin.delivery-boys.withdrawals') }}"><i data-feather="dollar-sign"></i> Rider withdrawals</a></li>
-      @endcan
-      @can('delivery-location-list')
-      <li><a href="{{ route('admin.delivery.divisions.index') }}"><i data-feather="map-pin"></i> Delivery locations <span class="text-muted" style="font-size:.75rem;">(Division → District → Thana)</span></a></li>
-      @endcan
-    </ul>
-  </div>
-</li>
-@endcanany
-
 {{-- Vendors (switched off in config/business.php) --}}
 @if(config('business.vendor_enabled'))
 @canany(['vendor-list', 'vendor-create', 'vendor-edit', 'vendor-verification', 'vendor-withdrawal'])
@@ -926,6 +901,33 @@
   </a>
 </li>
 @endcan
+
+
+{{-- Delivery --}}
+@canany(['shipping-list', 'shipping-create', 'shipping-edit', 'delivery-boy-list', 'delivery-withdrawal-list', 'delivery-location-list'])
+@php $act = $on('admin.delivery.*', 'admin.delivery-boys.*'); @endphp
+<li @class(['menuitem-active' => $act])>
+  <a href="#sidebar-delivery-module" data-bs-toggle="collapse">
+    <i data-feather="truck"></i>
+    <span>Delivery</span>
+    <span class="menu-arrow"></span>
+  </a>
+  <div @class(['collapse', 'show' => $act]) id="sidebar-delivery-module">
+    <ul class="nav-second-level">
+      @can('delivery-boy-list')
+      <li><a href="{{ route('admin.delivery-boys.index') }}"><i data-feather="users"></i> Delivery persons</a></li>
+      @endcan
+      @can('delivery-withdrawal-list')
+      <li><a href="{{ route('admin.delivery-boys.withdrawals') }}"><i data-feather="dollar-sign"></i> Rider withdrawals</a></li>
+      @endcan
+      @can('delivery-location-list')
+      <li><a href="{{ route('admin.delivery.divisions.index') }}"><i data-feather="map-pin"></i> Delivery locations <span class="text-muted" style="font-size:.75rem;">(Division → District → Thana)</span></a></li>
+      @endcan
+    </ul>
+  </div>
+</li>
+@endcanany
+
 </x-admin.menu-group>
   </ul>
 

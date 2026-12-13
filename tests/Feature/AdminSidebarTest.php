@@ -43,14 +43,14 @@ class AdminSidebarTest extends TestCase
     {
         $menu = $this->sidebar($this->actingAs($this->admin(), 'admin')->get(route('admin.dashboard'))->getContent());
 
-        $this->assertSectionHas($menu, 'Sales &amp; Operations', ['Orders', 'Refunds', 'Delivery']);
+        $this->assertSectionHas($menu, 'Sales &amp; Operations', ['Orders', 'Refunds']);
         $this->assertSectionHas($menu, 'Products &amp; Stock', ['Products', 'Kitten Packs', 'Inventory', 'Purchases', 'Suppliers']);
         $this->assertSectionHas($menu, 'Customers', ['Customers', 'Reviews', 'Complaints', 'Contact Messages', 'Newsletter Subscribers']);
         $this->assertSectionHas($menu, 'Fraud &amp; Risk', ['Manual Fraud Check']);
         $this->assertSectionHas($menu, 'Finance', ['Fund / Account', 'Expenses', 'Reports']);
         $this->assertSectionHas($menu, 'Marketing &amp; Content', ['Blog', 'Testimonials', 'Banner & Sliders', 'Popup Offer', 'Landing Page', 'Facebook Page Post', 'Live Ads Result', 'Send Custom SMS', 'Coupons']);
         $this->assertSectionHas($menu, 'Settings', ['Site Setting', 'Email Settings', 'API Integration', 'Tracking & Pixels', 'Fraud API Settings', 'Order Restriction', 'Order Status', 'IP Block', 'Cron Job', 'SEO Settings', 'Sitemap Settings', 'Clear Cache', 'Error Log']);
-        $this->assertSectionHas($menu, 'Tools', ['POS System']);
+        $this->assertSectionHas($menu, 'Tools', ['POS System', 'Delivery']);
         $this->assertStringNotContainsString(route('admin.reseller-orders.index'), $menu);
         $this->assertStringNotContainsString(route('admin.products.wholesale'), $menu);
         $this->assertStringNotContainsString(route('colors.index'), $menu);

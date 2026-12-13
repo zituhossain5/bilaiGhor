@@ -273,7 +273,7 @@
             <a href="{{ route('admin.order.process', $order->invoice_id) }}" class="btn btn-sm btn-light btn-oe-outline">
                 <i class="fas fa-arrow-left me-1"></i> প্রসেস পেজ
             </a>
-            <a href="{{ route('admin.order.invoice', $order->invoice_id) }}" class="btn btn-sm btn-outline-primary btn-oe-outline" target="_blank">
+            <a href="{{ route('admin.website_orders.invoice', $order) }}" class="btn btn-sm btn-outline-primary btn-oe-outline" target="_blank">
                 <i class="fas fa-file-invoice me-1"></i> ইনভয়েস
             </a>
             <form method="get" action="{{ route('admin.order.cart_clear') }}" class="d-inline">
@@ -320,7 +320,7 @@
                                         <th>সাইজ</th>
                                         <th class="text-center">পরিমাণ</th>
                                         <th class="text-end">দাম</th>
-                                        <th class="text-center">ছাড়</th>
+                                        <th class="text-center">লাইন ছাড়</th>
                                         <th class="text-end">সাবটোটাল</th>
                                         <th style="width:48px;"></th>
                                     </tr>
@@ -603,7 +603,7 @@ function applyProductDiscount($input) {
     $.ajax({
         cache: false,
         type: 'GET',
-        data: { id: id, discount: discount },
+        data: { id: id, discount: discount, layout: 'edit' },
         url: '{{ route("admin.order.product_discount") }}',
         dataType: 'json',
         success: function () { refreshCart(); }

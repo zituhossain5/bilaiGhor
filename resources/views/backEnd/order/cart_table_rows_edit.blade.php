@@ -73,14 +73,17 @@
                value="{{ $lineDiscountVal }}"
                data-id="{{ $value->rowId }}"
                data-line-key="{{ $lineDiscountKey }}"
+               aria-label="Total discount for this line"
+               title="Total discount for this line, not per unit"
                min="0"
+               max="{{ $value->price * $value->qty }}"
                step="0.01">
         <input type="hidden"
                name="line_discount[{{ $lineDiscountKey }}]"
                value="{{ $lineDiscountVal }}"
                class="line-discount-hidden">
     </td>
-    <td class="text-end fw-semibold">৳{{ number_format(($value->price - $value->options->product_discount) * $value->qty, 2) }}</td>
+    <td class="text-end fw-semibold">৳{{ number_format(max(0, $value->price * $value->qty - $lineDiscountVal), 2) }}</td>
     <td class="text-center">
         <button type="button" class="btn btn-outline-danger btn-sm btn-remove cart_remove" data-id="{{ $value->rowId }}" title="সরান">
             <i class="fa fa-times"></i>
@@ -88,7 +91,7 @@
     </td>
 </tr>
 @php
-    $product_discount += $value->options->product_discount * $value->qty;
+    $product_discount += $lineDiscountVal;
 @endphp
 @endforeach
 @php Session::put('product_discount', $product_discount); @endphp

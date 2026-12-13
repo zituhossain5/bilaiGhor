@@ -202,6 +202,16 @@
         border-color: #4f46e5;
         box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
     }
+    .oi-act-receipt {
+        background: #fff8ed;
+        color: #74370d;
+        border-color: #e7c89f;
+    }
+    .oi-act-receipt:hover, .oi-act-receipt:focus {
+        background: #ef8913;
+        color: #fff;
+        border-color: #ef8913;
+    }
     .oi-act-delete {
         background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
         color: #be123c;

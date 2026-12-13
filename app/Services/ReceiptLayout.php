@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\GeneralSetting;
 use App\Models\Order;
+use App\Support\ShortName;
 use Illuminate\Support\Collection;
 
 /**
@@ -37,7 +38,7 @@ class ReceiptLayout
 
     public static function build(Order $order, ?GeneralSetting $settings): array
     {
-        $lines = self::mergeLines($order->orderdetails);
+        $lines = self::mergeLines($order->orderdetails, !$order->is_manual_order);
         $denseAfter = max(1, (int) ($settings?->receipt_dense_after ?: 12));
         $dense = $lines->count() > $denseAfter;
         $commaList = (bool) ($settings?->receipt_comma_list ?? false);
@@ -59,13 +60,20 @@ class ReceiptLayout
      *
      * @return Collection<int, array{name: string, variant: ?string, qty: int, price: float, amount: float}>
      */
-    public static function mergeLines(iterable $details): Collection
+    public static function mergeLines(iterable $details, bool $preferSavedProductName = false): Collection
     {
         $rows = [];
 
         foreach ($details as $line) {
-            $name = $line->display_name;
-            $variant = trim((string) $line->manual_variant);
+            // Legacy website lines may predate invoice_name. Their saved product_name is
+            // the historical snapshot; the current catalog name may have changed.
+            $name = $preferSavedProductName && blank($line->invoice_name) && filled($line->product_name)
+                ? ShortName::fallback($line->product_name)
+                : $line->display_name;
+            $variant = trim((string) ($line->manual_variant ?: implode(' / ', array_filter([
+                $line->relationLoaded('size') ? $line->size?->name : null,
+                $line->relationLoaded('color') ? $line->color?->name : null,
+            ]))));
             $key = implode('|', [
                 $line->product_id ?: '',
                 $line->kitten_pack_id ?: '',
@@ -76,7 +84,14 @@ class ReceiptLayout
                 $line->product_color ?: '',
                 (float) $line->sale_price,
             ]);
-            $amount = (float) ($line->line_total ?: (($line->sale_price * $line->qty) - ($line->line_discount ?? 0)));
+            $gross = (float) $line->sale_price * (int) $line->qty;
+            $lineDiscount = (float) $line->line_discount > 0
+                ? (float) $line->line_discount
+                : (float) $line->product_discount * (int) $line->qty;
+            // line_total was added with a DB default of zero; older paid lines were never backfilled.
+            $amount = $line->line_total !== null && ((float) $line->line_total > 0 || $gross <= $lineDiscount)
+                ? (float) $line->line_total
+                : max(0, $gross - $lineDiscount);
 
             if (isset($rows[$key])) {
                 $rows[$key]['qty'] += (int) $line->qty;

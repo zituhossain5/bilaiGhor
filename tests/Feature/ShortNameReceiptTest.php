@@ -235,7 +235,13 @@ class ShortNameReceiptTest extends TestCase
     /** Saving General Settings also rewrites APP_NAME in .env, so the form and the layout are tested here. */
     public function test_receipt_settings_appear_in_general_settings_and_drive_the_layout(): void
     {
-        $settings = GeneralSetting::first();
+        $settings = GeneralSetting::first() ?? GeneralSetting::create([
+            'name' => 'Bilai Ghor',
+            'white_logo' => '',
+            'dark_logo' => '',
+            'favicon' => '',
+            'status' => 1,
+        ]);
 
         $this->actingAs($this->admin(), 'admin')
             ->get(route('settings.edit', $settings->id))

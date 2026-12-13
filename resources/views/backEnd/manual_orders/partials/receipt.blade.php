@@ -67,7 +67,12 @@
                 <tr><td class="mi-summary-label">Delivery</td><td class="mi-summary-value">&#2547;{{ number_format($delivery, 0) }}</td></tr>
             @endif
             @if($discount > 0)
-                <tr><td class="mi-summary-label">Discount</td><td class="mi-summary-value">&minus;&#2547;{{ number_format($discount, 0) }}</td></tr>
+                @if(!$order->is_manual_order && $itemDiscount > 0)
+                    <tr><td class="mi-summary-label">Item discount</td><td class="mi-summary-value">&minus;&#2547;{{ number_format($itemDiscount, 0) }}</td></tr>
+                @endif
+                @if($order->is_manual_order || $orderDiscount > 0)
+                    <tr><td class="mi-summary-label">{{ $order->is_manual_order ? 'Discount' : 'Order discount' }}</td><td class="mi-summary-value">&minus;&#2547;{{ number_format($order->is_manual_order ? $discount : $orderDiscount, 0) }}</td></tr>
+                @endif
             @endif
             <tr class="mi-total-row"><td class="mi-summary-label">TOTAL</td><td class="mi-summary-value">&#2547;{{ number_format($total, 0) }}</td></tr>
             @if($receipt['payment'])

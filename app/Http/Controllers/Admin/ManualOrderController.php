@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -350,6 +351,33 @@ class ManualOrderController extends Controller
     {
         $this->ensureManual($order);
 
+        return $this->downloadReceipt($order);
+    }
+
+    public function showWebsite(Order $order)
+    {
+        $this->ensureWebsite($order);
+
+        return view('backEnd.manual_orders.invoice', $this->invoiceData($order, false));
+    }
+
+    public function printWebsite(Order $order)
+    {
+        $this->ensureWebsite($order);
+
+        return view('backEnd.manual_orders.print', $this->invoiceData($order, true));
+    }
+
+    public function downloadWebsite(Order $order)
+    {
+        $this->ensureWebsite($order);
+
+        return $this->downloadReceipt($order);
+    }
+
+    private function downloadReceipt(Order $order)
+    {
+
         $data = $this->invoiceData($order, false);
         $data['logoUrl'] = $this->localImageDataUri($data['generalsetting']?->dark_logo) ?? $data['logoUrl'];
         $data['qrUrl'] = $this->remoteImageDataUri($data['qrUrl']) ?? $data['qrUrl'];
@@ -420,6 +448,16 @@ class ManualOrderController extends Controller
             ->with(['payment', 'shipping'])
             ->firstOrFail();
 
+        $generalsetting = GeneralSetting::where('status', 1)->first();
+        $paymentState = OrderPaymentService::state($order);
+
+        return view('frontEnd.layouts.invoice_verify', compact('order', 'generalsetting', 'paymentState'));
+    }
+
+    public function verifyWebsite(Order $order)
+    {
+        $this->ensureWebsite($order);
+        $order->load(['payment', 'shipping']);
         $generalsetting = GeneralSetting::where('status', 1)->first();
         $paymentState = OrderPaymentService::state($order);
 
@@ -751,19 +789,44 @@ class ManualOrderController extends Controller
         abort_unless((bool) $order->is_manual_order, 404);
     }
 
+    private function ensureWebsite(Order $order): void
+    {
+        abort_if((bool) $order->is_manual_order, 404);
+    }
+
     private function invoiceData(Order $order, bool $printMode): array
     {
-        $order->load(['orderdetails.product', 'shipping', 'payment', 'status', 'creator']);
-        OrderPaymentService::syncSnapshot($order);
-        $order->load('payment');
-        $verifyUrl = route('manual.invoice.verify', $order->public_token);
+        $order->load(['orderdetails.product', 'orderdetails.size', 'orderdetails.color', 'shipping.thana', 'shipping.district', 'payment', 'status', 'creator', 'customer']);
+        $verifyUrl = $order->is_manual_order
+            ? route('manual.invoice.verify', $order->public_token)
+            : url(URL::signedRoute('order.invoice.verify', ['order' => $order->id], absolute: false));
         $generalsetting = GeneralSetting::where('status', 1)->first();
+        $contact = Contact::where('status', 1)->first();
+        $subtotal = $order->orderdetails->sum(fn ($item) => (float) $item->sale_price * (int) $item->qty);
+        $discount = (float) ($order->discount ?? 0);
+        $itemDiscount = min($discount, $order->orderdetails->sum(fn ($item) => (float) $item->line_discount > 0
+            ? (float) $item->line_discount
+            : (float) $item->product_discount * (int) $item->qty));
+        $customerPhone = $order->manual_customer_phone ?: $order->shipping?->phone;
 
         return [
             'order' => $order,
+            'hasKittenPack' => $order->orderdetails->contains(fn ($line) => filled($line->kitten_pack_id)),
+            'invoice' => $order->invoice_number ?: $order->invoice_id,
+            'subtotal' => $subtotal,
+            'discount' => $discount,
+            'itemDiscount' => $itemDiscount,
+            'orderDiscount' => max(0, $discount - $itemDiscount),
+            'delivery' => (float) ($order->shipping_charge ?? 0),
+            'total' => (float) ($order->amount ?? max(0, $subtotal - (float) $order->discount + (float) $order->shipping_charge)),
+            'customerName' => $order->manual_customer_name ?: $order->shipping?->name ?: $order->customer?->name,
+            'customerPhone' => $customerPhone,
             'generalsetting' => $generalsetting,
             'receipt' => ReceiptLayout::build($order, $generalsetting),
-            'contact' => Contact::where('status', 1)->first(),
+            'customerAddress' => $this->receiptAddress($order),
+            'contact' => $contact,
+            'facebook' => $contact?->facebook ?: '/bilaighor.bd',
+            'whatsapp' => $contact?->phone ?: $customerPhone,
             'printMode' => $printMode,
             'verifyUrl' => $verifyUrl,
             'logoUrl' => $generalsetting?->dark_logo ? asset($generalsetting->dark_logo) : null,
@@ -775,6 +838,28 @@ class ManualOrderController extends Controller
             'receiptFontUrl' => asset('frontEnd/fonts/Potro-Sans-Bangla-Regular.ttf'),
             'receiptBoldFontUrl' => asset('frontEnd/fonts/Potro-Sans-Bangla-Bold.ttf'),
         ];
+    }
+
+    private function receiptAddress(Order $order): ?string
+    {
+        if ($order->is_manual_order && filled($order->manual_customer_address)) {
+            return $order->manual_customer_address;
+        }
+
+        $shipping = $order->shipping;
+        if (!$shipping) {
+            return $order->manual_customer_address;
+        }
+
+        $parts = [trim((string) $shipping->address)];
+        foreach ([$shipping->area, $shipping->thana?->name, $shipping->district?->name] as $part) {
+            $part = trim((string) $part);
+            if ($part !== '' && !str_contains(mb_strtolower(implode(', ', $parts)), mb_strtolower($part))) {
+                $parts[] = $part;
+            }
+        }
+
+        return implode(', ', array_filter($parts, fn ($part) => $part !== '')) ?: null;
     }
 
     private function localImageDataUri(?string $path): ?string

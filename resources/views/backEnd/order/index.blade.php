@@ -15,6 +15,9 @@
                                             $rowParcel = $value->courierParcel;
                                             $rowCourierId = $value->courier_tracking_id ?: ($rowParcel->consignment_id ?? '');
                                             $rowCourier = $value->courier_tracking_id ? ($value->courier_type ?: 'steadfast') : ($rowParcel->courier ?? '');
+                                            $canEditWebsiteOrder = !$value->is_manual_order
+                                                && (int) $value->order_status !== \App\Services\InventoryService::CANCEL_STATUS
+                                                && !$value->orderdetails->contains(fn ($line) => filled($line->kitten_pack_id));
                                         @endphp
                                         {{-- Every order can be selected (manual orders too). Deleting a manual order is still refused
                                              by the server (PreventManualOrderDeletion) and by the bulk-delete button. --}}
@@ -41,12 +44,27 @@
                                                     <i class="fas fa-eye" aria-hidden="true"></i>
                                                     <span class="oi-act-label">ভিউ</span>
                                                 </button>
+                                                @can('order-list')
+                                                    <a href="{{ $value->is_manual_order ? route('admin.manual_orders.show', $value) : route('admin.website_orders.invoice', $value) }}"
+                                                       class="oi-act-btn oi-act-receipt" title="Invoice" aria-label="Invoice {{ $value->invoice_number ?: $value->invoice_id }}">
+                                                        <i class="fas fa-file-invoice" aria-hidden="true"></i><span class="oi-act-label">Invoice</span>
+                                                    </a>
+                                                    <a href="{{ $value->is_manual_order ? route('admin.manual_orders.print', $value) : route('admin.website_orders.print', $value) }}"
+                                                       class="oi-act-btn oi-act-receipt" title="Print" aria-label="Print {{ $value->invoice_number ?: $value->invoice_id }}" target="_blank" rel="noopener">
+                                                        <i class="fas fa-print" aria-hidden="true"></i><span class="oi-act-label">Print</span>
+                                                    </a>
+                                                @endcan
                                                 @if($value->is_manual_order)
                                                     <a href="{{ route('admin.manual_orders.edit', $value) }}" class="oi-act-btn" title="Edit manual order">
                                                         <i class="fas fa-edit" aria-hidden="true"></i>
                                                         <span class="oi-act-label">Edit</span>
                                                     </a>
                                                 @else
+                                                @if($canEditWebsiteOrder)
+                                                    <a href="{{ route('admin.order.edit', $value->invoice_id) }}" class="oi-act-btn oi-act-receipt" title="Edit order" aria-label="Edit {{ $value->invoice_number ?: $value->invoice_id }}">
+                                                        <i class="fas fa-edit" aria-hidden="true"></i><span class="oi-act-label">Edit</span>
+                                                    </a>
+                                                @endif
                                                 <form method="post" action="{{ route('admin.order.destroy') }}" class="oi-act-delete-form">
                                                     @csrf
                                                     <input type="hidden" value="{{ $value->id }}" name="id">

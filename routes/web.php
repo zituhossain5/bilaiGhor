@@ -85,6 +85,9 @@ use App\Http\Controllers\Admin\PopupController;
 
 Route::get('/invoice/verify/{token}', [ManualOrderController::class, 'verify'])
     ->name('manual.invoice.verify');
+Route::get('/invoice/verify/order/{order}', [ManualOrderController::class, 'verifyWebsite'])
+    ->middleware('signed:relative')
+    ->name('order.invoice.verify');
 use App\Http\Controllers\Vendor\DashboardController as VendorDashboardController;
 use App\Http\Controllers\Vendor\ProductController as VendorProductController;
 use App\Http\Controllers\Vendor\SettingsController as VendorSettingsController;
@@ -1254,6 +1257,12 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     Route::get('manual-orders/{order}/print', [ManualOrderController::class, 'print'])->name('admin.manual_orders.print');
     Route::get('manual-orders/{order}/download', [ManualOrderController::class, 'download'])->name('admin.manual_orders.download');
     Route::post('manual-orders/{order}/cancel', [ManualOrderController::class, 'cancel'])->name('admin.manual_orders.cancel');
+
+    Route::middleware('can:order-list')->group(function () {
+        Route::get('orders/{order}/invoice', [ManualOrderController::class, 'showWebsite'])->name('admin.website_orders.invoice');
+        Route::get('orders/{order}/print', [ManualOrderController::class, 'printWebsite'])->name('admin.website_orders.print');
+        Route::get('orders/{order}/download', [ManualOrderController::class, 'downloadWebsite'])->name('admin.website_orders.download');
+    });
 
     Route::post('orders/{order}/inline-status', [InlineOrderStatusController::class, 'update'])
         ->name('admin.orders.inline-status');

@@ -53,6 +53,11 @@ return [
         'api_key' => env('BDCOURIER_API_KEY'),
     ],
 
+    'telegram' => [
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+        'enabled' => env('TELEGRAM_NOTIFICATIONS_ENABLED', true),
+    ],
+
     /*
     | Steadfast public tracking link — %s = tracking_code (ইউআরএল টেম্পলেট ওভাররাইড: .env থেকে STEADFAST_PUBLIC_TRACK_URL)
     */

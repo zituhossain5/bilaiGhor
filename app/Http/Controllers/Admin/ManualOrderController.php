@@ -227,6 +227,7 @@ class ManualOrderController extends Controller
                 ->withErrors(['stock' => $e->validationMessage()]);
         }
 
+        app(\App\Services\TelegramOrderDispatcher::class)->dispatch($order);
         Toastr::success('Manual order created successfully.', 'Success');
         return redirect()->route('admin.manual_orders.show', $order);
     }

@@ -4,6 +4,9 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use App\Models\CronJobSetting;
+use App\Jobs\SendTelegramOrderNotification;
+use App\Models\TelegramOrderDelivery;
+use Illuminate\Support\Facades\Http;
 
 /*
 |--------------------------------------------------------------------------
@@ -55,6 +58,46 @@ Artisan::command('backup:prune-local', function () {
 })->purpose('Remove old temporary database backups and credentials');
 
 Schedule::command('backup:prune-local')->hourly()->withoutOverlapping();
+
+// Shared hosting: the existing once-per-minute schedule:run cron drains only
+// Telegram jobs. This leaves the application's default queue connection alone.
+Schedule::command('queue:work telegram --queue=telegram --stop-when-empty --max-time=50 --timeout=25 --tries=4')
+    ->everyMinute()->withoutOverlapping(2)->runInBackground();
+
+Artisan::command('telegram:recover-pending', function () {
+    TelegramOrderDelivery::where('status', 'pending')
+        ->where('created_at', '<', now()->subMinutes(5))
+        ->orderBy('id')->limit(100)->pluck('id')
+        ->each(fn ($id) => SendTelegramOrderNotification::dispatch($id)->onConnection('telegram')->onQueue('telegram'));
+})->purpose('Requeue Telegram alerts if initial queue insertion failed');
+Schedule::command('telegram:recover-pending')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('telegram:chat-ids', function () {
+    $token = (string) config('services.telegram.bot_token');
+    if ($token === '') {
+        $this->error('Configure TELEGRAM_BOT_TOKEN first.');
+        return;
+    }
+    try {
+        $response = Http::connectTimeout(3)->timeout(10)->get('https://api.telegram.org/bot'.$token.'/getUpdates', ['limit' => 100]);
+        $data = $response->json();
+        if (!$response->successful() || !($data['ok'] ?? false)) {
+            $this->error('Telegram could not return updates. Verify the token and that no webhook is configured.');
+            return;
+        }
+        $chats = collect($data['result'] ?? [])->map(fn ($update) => $update['message']['chat'] ?? $update['my_chat_member']['chat'] ?? null)
+            ->filter()->unique('id')->values();
+        if ($chats->isEmpty()) {
+            $this->warn('No chats found. Send /start to the bot in the group or a private chat, then retry.');
+            return;
+        }
+        $this->table(['Type', 'Chat ID', 'Name'], $chats->map(fn ($chat) => [
+            $chat['type'] ?? '', (string) ($chat['id'] ?? ''), $chat['title'] ?? $chat['first_name'] ?? '',
+        ])->all());
+    } catch (\Throwable) {
+        $this->error('Could not connect to Telegram.');
+    }
+})->purpose('Show numeric chat IDs from messages sent to the configured bot');
 
 // Courier tracking: drop raw webhook/API payloads after the retention period (events stay).
 Schedule::command('courier:prune-payloads')->dailyAt('03:45')->withoutOverlapping();

@@ -980,6 +980,10 @@ public function order_save(Request $request)
             return redirect()->route('checkout')->withInput();
         }
 
+        // The outer checkout transaction has committed; Telegram is queued on its
+        // own database connection and can never invalidate this customer order.
+        app(\App\Services\TelegramOrderDispatcher::class)->dispatch($order);
+
         // === Customer SMS ===
         try {
             $customerPhone = isset($shipping) && $shipping->phone ? $shipping->phone : ($request->phone ?? ($order->customer->phone ?? null));

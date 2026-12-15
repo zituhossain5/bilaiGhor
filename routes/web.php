@@ -1300,6 +1300,9 @@ Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.
     Route::middleware('can:api-manage')->group(function () {
         Route::get('steadfast/settings', [\App\Http\Controllers\Admin\SteadfastSettingsController::class, 'index'])->name('admin.steadfast.settings');
         Route::post('steadfast/settings', [\App\Http\Controllers\Admin\SteadfastSettingsController::class, 'update'])->name('admin.steadfast.settings.update');
+        Route::get('telegram/settings', [\App\Http\Controllers\Admin\TelegramNotificationController::class, 'index'])->name('admin.telegram.settings');
+        Route::post('telegram/settings', [\App\Http\Controllers\Admin\TelegramNotificationController::class, 'update'])->name('admin.telegram.settings.update');
+        Route::post('telegram/test', [\App\Http\Controllers\Admin\TelegramNotificationController::class, 'test'])->middleware('throttle:3,1')->name('admin.telegram.test');
     });
     Route::get('order-assign', [OrderController::class,'order_assign'])->name('admin.order.assign');
     Route::get('order-status', [OrderController::class,'order_status'])->name('admin.order.status');
